@@ -1,0 +1,771 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log"
+	"net"
+	"net/http"
+	"net/mail"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	"golang.org/x/crypto/bcrypt"
+	_ "modernc.org/sqlite"
+)
+
+const sessionCookieName = "koto_session"
+const sessionLifetime = 14 * 24 * time.Hour
+const maxRequestBytes = 25 << 20
+
+var usernamePattern = regexp.MustCompile(`^[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*$`)
+var dummyPasswordHash []byte
+
+type account struct {
+	ID       int64  `json:"-"`
+	Username string `json:"username"`
+	Email    string `json:"email"`
+}
+
+type sessionContext struct {
+	Account   account
+	SessionID string
+	CSRFToken string
+}
+
+type app struct {
+	db           *sql.DB
+	staticDir    string
+	cookieSecure bool
+	loginLimiter *loginRateLimiter
+}
+
+type loginRateLimiter struct {
+	mu       sync.Mutex
+	attempts map[string][]time.Time
+}
+
+// main loads configuration, opens storage, and starts the web server
+func main() {
+	if err := loadDotEnv(envOr("KOTO_ENV_FILE", "../.env")); err != nil {
+		log.Fatalf("load environment file: %v", err)
+	}
+	databasePath := envOr("KOTO_DATABASE_PATH", "./data/koto.db")
+	if err := os.MkdirAll(filepath.Dir(databasePath), 0o750); err != nil {
+		log.Fatalf("create database directory: %v", err)
+	}
+	db, err := sql.Open("sqlite", databasePath)
+	if err != nil {
+		log.Fatalf("open database: %v", err)
+	}
+	defer db.Close()
+	db.SetMaxOpenConns(1)
+	if err := initializeDatabase(db); err != nil {
+		log.Fatalf("initialize database: %v", err)
+	}
+	accounts, err := configuredAccounts()
+	if err != nil {
+		log.Fatalf("configure accounts: %v", err)
+	}
+	if err := provisionAccounts(db, accounts); err != nil {
+		log.Fatalf("provision accounts: %v", err)
+	}
+	dummyPasswordHash, err = bcrypt.GenerateFromPassword([]byte("not-a-real-password-used-for-timing"), bcrypt.DefaultCost)
+	if err != nil {
+		log.Fatalf("prepare login verifier: %v", err)
+	}
+	staticDir := envOr("KOTO_STATIC_DIR", "../frontend/dist")
+	if _, err := os.Stat(filepath.Join(staticDir, "index.html")); err != nil {
+		log.Fatalf("frontend build is missing at %s; build frontend first: %v", staticDir, err)
+	}
+	secureDefault := strings.EqualFold(envOr("KOTO_ENV", "development"), "production")
+	secureCookie, err := strconv.ParseBool(envOr("KOTO_COOKIE_SECURE", strconv.FormatBool(secureDefault)))
+	if err != nil {
+		log.Fatalf("KOTO_COOKIE_SECURE must be true or false: %v", err)
+	}
+	if secureCookie {
+		_ = os.Setenv("KOTO_COOKIE_SECURE", "true")
+	}
+	server := &app{
+		db:           db,
+		staticDir:    staticDir,
+		cookieSecure: secureCookie,
+		loginLimiter: &loginRateLimiter{attempts: make(map[string][]time.Time)},
+	}
+	address := listenAddress()
+	log.Printf("Koto listening on %s", address)
+	httpServer := &http.Server{
+		Addr:              address,
+		Handler:           server.routes(),
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       60 * time.Second,
+		WriteTimeout:      120 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
+	if err := httpServer.ListenAndServe(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// listenAddress prefers an explicit bind address, then the platform port
+func listenAddress() string {
+	if address := strings.TrimSpace(os.Getenv("KOTO_LISTEN_ADDR")); address != "" {
+		return address
+	}
+	if port := strings.TrimSpace(os.Getenv("PORT")); port != "" {
+		return net.JoinHostPort("0.0.0.0", port)
+	}
+	return "127.0.0.1:8080"
+}
+
+// routes connects API, authentication, and static page handlers
+func (a *app) routes() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/health", a.handleHealth)
+	mux.HandleFunc("GET /api/session", a.handleSession)
+	mux.HandleFunc("POST /api/auth/login", a.handleLogin)
+	mux.HandleFunc("POST /api/auth/logout", a.handleLogout)
+	mux.HandleFunc("GET /api/portfolio", a.requireAuth(a.handleGetOwnPortfolio))
+	mux.HandleFunc("PUT /api/portfolio", a.requireAuth(a.handleSaveOwnPortfolio))
+	mux.HandleFunc("GET /api/portfolios/{username}", a.handleGetPublicPortfolio)
+	mux.HandleFunc("POST /api/profile", a.requireAuth(a.handleUpdateProfile))
+	mux.HandleFunc("/", a.handleStatic)
+	return securityHeaders(mux)
+}
+
+// handleHealth reports whether the database can be reached.
+func (a *app) handleHealth(w http.ResponseWriter, r *http.Request) {
+	if err := a.db.PingContext(r.Context()); err != nil {
+		writeError(w, http.StatusServiceUnavailable, "Database is unavailable.")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+}
+
+// initializeDatabase creates the tables and indexes used by Koto.
+func initializeDatabase(db *sql.DB) error {
+	const schema = `
+PRAGMA foreign_keys = ON;
+PRAGMA journal_mode = WAL;
+CREATE TABLE IF NOT EXISTS users (
+  id INTEGER PRIMARY KEY,
+  provision_key TEXT UNIQUE,
+  username TEXT NOT NULL COLLATE NOCASE UNIQUE,
+  email TEXT NOT NULL DEFAULT '',
+  password_hash BLOB NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS portfolios (
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  payload TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS sessions (
+  token_hash BLOB PRIMARY KEY,
+  csrf_token TEXT NOT NULL,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);
+`
+	_, err := db.Exec(schema)
+	return err
+}
+
+// provisionAccounts creates configured users that do not exist yet.
+func provisionAccounts(db *sql.DB, accounts []bootstrapAccount) error {
+	for _, configured := range accounts {
+		var id int64
+		err := db.QueryRow("SELECT id FROM users WHERE provision_key = ?", configured.key).Scan(&id)
+		if err == nil {
+			continue
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		if configured.password == "" {
+			return fmt.Errorf("set an initial password for the new %q account", configured.username)
+		}
+		hash, err := bcrypt.GenerateFromPassword([]byte(configured.password), bcrypt.DefaultCost)
+		if err != nil {
+			return fmt.Errorf("hash initial password for %q: %w", configured.username, err)
+		}
+		email := normalizeEmail(os.Getenv(configured.emailEnv))
+		if email != "" {
+			if _, err := mail.ParseAddress(email); err != nil {
+				return fmt.Errorf("%s is not a valid email address", configured.emailEnv)
+			}
+		}
+		if _, err := db.Exec("INSERT INTO users (provision_key, username, email, password_hash) VALUES (?, ?, ?, ?)",
+			configured.key, configured.username, email, hash); err != nil {
+			return fmt.Errorf("create %q account: %w", configured.username, err)
+		}
+	}
+	return nil
+}
+
+// handleSession returns the current account and CSRF token, if signed in.
+func (a *app) handleSession(w http.ResponseWriter, r *http.Request) {
+	session, ok := a.sessionFromRequest(r)
+	if !ok {
+		writeJSON(w, http.StatusOK, map[string]any{"authenticated": false})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"authenticated": true,
+		"user":          session.Account,
+		"csrfToken":     session.CSRFToken,
+	})
+}
+
+// handleLogin verifies credentials and starts a new session.
+func (a *app) handleLogin(w http.ResponseWriter, r *http.Request) {
+	if !a.sameOrigin(w, r) {
+		return
+	}
+	ip := clientIP(r)
+	if !a.loginLimiter.allow(ip, time.Now()) {
+		writeError(w, http.StatusTooManyRequests, "Too many login attempts. Try again in 15 minutes.")
+		return
+	}
+	var input struct {
+		Username string `json:"username"`
+		Password string `json:"password"`
+	}
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	var user account
+	passwordHash := dummyPasswordHash
+	err := a.db.QueryRow("SELECT id, username, email, password_hash FROM users WHERE username = ? COLLATE NOCASE",
+		strings.TrimSpace(input.Username)).Scan(&user.ID, &user.Username, &user.Email, &passwordHash)
+	passwordMatches := bcrypt.CompareHashAndPassword(passwordHash, []byte(input.Password)) == nil
+	if err != nil || !passwordMatches {
+		writeError(w, http.StatusUnauthorized, "Username or password is incorrect.")
+		return
+	}
+	a.loginLimiter.clear(ip)
+	token, err := randomToken(32)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not start a session.")
+		return
+	}
+	csrf, err := randomToken(32)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not start a session.")
+		return
+	}
+	expires := time.Now().Add(sessionLifetime).UTC()
+	if _, err := a.db.Exec("INSERT INTO sessions (token_hash, csrf_token, user_id, expires_at) VALUES (?, ?, ?, ?)",
+		tokenHash(token), csrf, user.ID, expires.Format(time.RFC3339)); err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not start a session.")
+		return
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name: sessionCookieName, Value: token, Path: "/", HttpOnly: true,
+		Secure: a.cookieSecure, SameSite: http.SameSiteLaxMode, Expires: expires, MaxAge: int(sessionLifetime.Seconds()),
+	})
+	writeJSON(w, http.StatusOK, map[string]any{"authenticated": true, "user": user, "csrfToken": csrf})
+}
+
+// handleLogout ends the active session and clears its cookie.
+func (a *app) handleLogout(w http.ResponseWriter, r *http.Request) {
+	session := sessionFromContext(r)
+	if !a.validateCSRF(w, r, session) {
+		return
+	}
+	if _, err := a.db.Exec("DELETE FROM sessions WHERE token_hash = ?", tokenHash(session.SessionID)); err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not end the session.")
+		return
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name: sessionCookieName, Value: "", Path: "/", HttpOnly: true,
+		Secure: a.cookieSecure, SameSite: http.SameSiteLaxMode, MaxAge: -1,
+	})
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleGetOwnPortfolio loads the signedin accounts portfolio
+func (a *app) handleGetOwnPortfolio(w http.ResponseWriter, r *http.Request) {
+	session := sessionFromContext(r)
+	var payload string
+	err := a.db.QueryRow("SELECT payload FROM portfolios WHERE user_id = ?", session.Account.ID).Scan(&payload)
+	if errors.Is(err, sql.ErrNoRows) {
+		writeJSON(w, http.StatusOK, map[string]any{"portfolio": nil})
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not load this portfolio.")
+		return
+	}
+	writeJSON(w, http.StatusOK, json.RawMessage(`{"portfolio":`+payload+`}`))
+}
+
+// handleSaveOwnPortfolio validates and stores the signed-in accounts data.
+func (a *app) handleSaveOwnPortfolio(w http.ResponseWriter, r *http.Request) {
+	session := sessionFromContext(r)
+	if !a.validateCSRF(w, r, session) {
+		return
+	}
+	var input struct {
+		Portfolio json.RawMessage `json:"portfolio"`
+	}
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	if len(input.Portfolio) == 0 || !json.Valid(input.Portfolio) {
+		writeError(w, http.StatusBadRequest, "A valid portfolio is required.")
+		return
+	}
+	var portfolio map[string]json.RawMessage
+	if err := json.Unmarshal(input.Portfolio, &portfolio); err != nil {
+		writeError(w, http.StatusBadRequest, "The portfolio data is invalid.")
+		return
+	}
+	var settings map[string]json.RawMessage
+	if err := json.Unmarshal(portfolio["settings"], &settings); err != nil {
+		writeError(w, http.StatusBadRequest, "Portfolio settings are missing or invalid.")
+		return
+	}
+	path, _ := json.Marshal(session.Account.Username)
+	settings["portfolioPath"] = path
+	portJSON, err := json.Marshal(settings)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "Portfolio settings could not be saved.")
+		return
+	}
+	portfolio["settings"] = portJSON
+	payload, err := json.Marshal(portfolio)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "The portfolio data could not be saved.")
+		return
+	}
+	_, err = a.db.Exec(`INSERT INTO portfolios (user_id, payload, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)
+ON CONFLICT(user_id) DO UPDATE SET payload = excluded.payload, updated_at = CURRENT_TIMESTAMP`,
+		session.Account.ID, string(payload))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not save this portfolio.")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// handleGetPublicPortfolio serves a portfolio by its public username.
+func (a *app) handleGetPublicPortfolio(w http.ResponseWriter, r *http.Request) {
+	username := strings.TrimSpace(r.PathValue("username"))
+	if !validUsername(username) {
+		writeError(w, http.StatusNotFound, "Portfolio not found.")
+		return
+	}
+	var payload string
+	err := a.db.QueryRow(`SELECT p.payload FROM portfolios p JOIN users u ON u.id = p.user_id
+WHERE u.username = ? COLLATE NOCASE`, username).Scan(&payload)
+	if errors.Is(err, sql.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "Portfolio not found.")
+		return
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not load this portfolio.")
+		return
+	}
+	writeJSON(w, http.StatusOK, json.RawMessage(payload))
+}
+
+// handleUpdateProfile changes account details and keeps its URL in sync
+func (a *app) handleUpdateProfile(w http.ResponseWriter, r *http.Request) {
+	session := sessionFromContext(r)
+	if !a.validateCSRF(w, r, session) {
+		return
+	}
+	var input struct {
+		Username        string `json:"username"`
+		Email           string `json:"email"`
+		CurrentPassword string `json:"currentPassword"`
+		NewPassword     string `json:"newPassword"`
+	}
+	if !decodeJSON(w, r, &input) {
+		return
+	}
+	username := strings.ToLower(strings.TrimSpace(input.Username))
+	email := normalizeEmail(input.Email)
+	if !validUsername(username) {
+		writeError(w, http.StatusBadRequest, "Username must use letters, numbers, and single hyphens between words.")
+		return
+	}
+	if email != "" {
+		address, err := mail.ParseAddress(email)
+		if err != nil || address.Address != email {
+			writeError(w, http.StatusBadRequest, "Enter a valid email address.")
+			return
+		}
+	}
+	if len(input.NewPassword) > 0 && len(input.NewPassword) < 12 {
+		writeError(w, http.StatusBadRequest, "New passwords must be at least 12 characters.")
+		return
+	}
+	var currentHash []byte
+	if err := a.db.QueryRow("SELECT password_hash FROM users WHERE id = ?", session.Account.ID).Scan(&currentHash); err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not verify the current account.")
+		return
+	}
+	if bcrypt.CompareHashAndPassword(currentHash, []byte(input.CurrentPassword)) != nil {
+		writeError(w, http.StatusUnauthorized, "Current password is incorrect.")
+		return
+	}
+	tx, err := a.db.Begin()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not update the account.")
+		return
+	}
+	defer tx.Rollback()
+	if input.NewPassword != "" {
+		hash, err := bcrypt.GenerateFromPassword([]byte(input.NewPassword), bcrypt.DefaultCost)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "Could not update the password.")
+			return
+		}
+		_, err = tx.Exec("UPDATE users SET username = ?, email = ?, password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+			username, email, hash, session.Account.ID)
+	} else {
+		_, err = tx.Exec("UPDATE users SET username = ?, email = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+			username, email, session.Account.ID)
+	}
+	if err != nil {
+		if strings.Contains(strings.ToLower(err.Error()), "unique") {
+			writeError(w, http.StatusConflict, "That username is already in use.")
+			return
+		}
+		writeError(w, http.StatusInternalServerError, "Could not update the account.")
+		return
+	}
+	if username != session.Account.Username {
+		var payload string
+		err := tx.QueryRow("SELECT payload FROM portfolios WHERE user_id = ?", session.Account.ID).Scan(&payload)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			writeError(w, http.StatusInternalServerError, "Could not update the portfolio address.")
+			return
+		}
+		if err == nil {
+			var portfolio map[string]json.RawMessage
+			var settings map[string]json.RawMessage
+			if json.Unmarshal([]byte(payload), &portfolio) != nil || json.Unmarshal(portfolio["settings"], &settings) != nil {
+				writeError(w, http.StatusInternalServerError, "The saved portfolio settings are invalid.")
+				return
+			}
+			path, _ := json.Marshal(username)
+			settings["portfolioPath"] = path
+			settingsJSON, err := json.Marshal(settings)
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, "Could not update the portfolio address.")
+				return
+			}
+			portfolio["settings"] = settingsJSON
+			payloadJSON, err := json.Marshal(portfolio)
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, "Could not update the portfolio address.")
+				return
+			}
+			if _, err := tx.Exec("UPDATE portfolios SET payload = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?", string(payloadJSON), session.Account.ID); err != nil {
+				writeError(w, http.StatusInternalServerError, "Could not update the portfolio address.")
+				return
+			}
+		}
+	}
+	if input.NewPassword != "" {
+		if _, err := tx.Exec("DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?", session.Account.ID, tokenHash(session.SessionID)); err != nil {
+			writeError(w, http.StatusInternalServerError, "Could not update account sessions.")
+			return
+		}
+	}
+	newUser := account{ID: session.Account.ID, Username: username, Email: email}
+	if err := tx.Commit(); err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not update the account.")
+		return
+	}
+	if username != session.Account.Username {
+		if _, err := a.db.Exec("UPDATE portfolios SET updated_at = CURRENT_TIMESTAMP WHERE user_id = ?", session.Account.ID); err != nil {
+			log.Printf("update portfolio timestamp after username change: %v", err)
+		}
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"user": newUser})
+}
+
+// requireAuth loads a valid session before calling a protected handler
+func (a *app) requireAuth(next http.HandlerFunc) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		session, ok := a.sessionFromRequest(r)
+		if !ok {
+			writeError(w, http.StatusUnauthorized, "Sign in to continue.")
+			return
+		}
+		next(w, withSession(r, session))
+	}
+}
+
+// sessionFromRequest looks up the account for the session cookie
+func (a *app) sessionFromRequest(r *http.Request) (sessionContext, bool) {
+	cookie, err := r.Cookie(sessionCookieName)
+	if err != nil || cookie.Value == "" {
+		return sessionContext{}, false
+	}
+	var session sessionContext
+	var expires string
+	err = a.db.QueryRow(`SELECT s.csrf_token, s.expires_at, u.id, u.username, u.email
+FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`,
+		tokenHash(cookie.Value)).Scan(&session.CSRFToken, &expires, &session.Account.ID, &session.Account.Username, &session.Account.Email)
+	if err != nil {
+		return sessionContext{}, false
+	}
+	expiry, err := time.Parse(time.RFC3339, expires)
+	if err != nil || !expiry.After(time.Now()) {
+		_, _ = a.db.Exec("DELETE FROM sessions WHERE token_hash = ?", tokenHash(cookie.Value))
+		return sessionContext{}, false
+	}
+	session.SessionID = cookie.Value
+	return session, true
+}
+
+// validateCSRF checks the request origin and session token.
+func (a *app) validateCSRF(w http.ResponseWriter, r *http.Request, session sessionContext) bool {
+	if !a.sameOrigin(w, r) {
+		return false
+	}
+	provided := r.Header.Get("X-CSRF-Token")
+	if provided == "" || provided != session.CSRFToken {
+		writeError(w, http.StatusForbidden, "This request could not be verified. Refresh the page and try again.")
+		return false
+	}
+	return true
+}
+
+// sameOrigin rejects mutations sent from a different site.
+func (a *app) sameOrigin(w http.ResponseWriter, r *http.Request) bool {
+	origin, err := url.Parse(r.Header.Get("Origin"))
+	if err != nil || origin.Host == "" || origin.Path != "" || origin.User != nil || origin.RawQuery != "" || origin.Fragment != "" ||
+		(origin.Scheme != "https" && origin.Scheme != "http") || !strings.EqualFold(origin.Host, r.Host) {
+		writeError(w, http.StatusForbidden, "This request could not be verified.")
+		return false
+	}
+	return true
+}
+
+// handleStatic serves built assets and the frontend route fallback.
+func (a *app) handleStatic(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.URL.Path, "/api/") {
+		http.NotFound(w, r)
+		return
+	}
+	relative := strings.TrimPrefix(r.URL.Path, "/")
+	if relative == "" {
+		http.ServeFile(w, r, filepath.Join(a.staticDir, "index.html"))
+		return
+	}
+	if !fs.ValidPath(relative) {
+		http.NotFound(w, r)
+		return
+	}
+	file := filepath.Join(a.staticDir, filepath.FromSlash(relative))
+	if info, err := os.Stat(file); err == nil && !info.IsDir() {
+		http.ServeFile(w, r, file)
+		return
+	}
+	http.ServeFile(w, r, filepath.Join(a.staticDir, "index.html"))
+}
+
+// securityHeaders adds browser protections to each response.
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		if strings.EqualFold(os.Getenv("KOTO_COOKIE_SECURE"), "true") {
+			w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		}
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			w.Header().Set("Cache-Control", "no-store")
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+// allow records a login attempt unless the key is rate limited.
+func (l *loginRateLimiter) allow(key string, now time.Time) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	cutoff := now.Add(-15 * time.Minute)
+	recent := l.attempts[key][:0]
+	for _, attempt := range l.attempts[key] {
+		if attempt.After(cutoff) {
+			recent = append(recent, attempt)
+		}
+	}
+	if len(recent) >= 5 {
+		l.attempts[key] = recent
+		return false
+	}
+	if _, exists := l.attempts[key]; !exists && len(l.attempts) >= 10000 {
+		for ip, attempts := range l.attempts {
+			kept := attempts[:0]
+			for _, attempt := range attempts {
+				if attempt.After(cutoff) {
+					kept = append(kept, attempt)
+				}
+			}
+			if len(kept) == 0 {
+				delete(l.attempts, ip)
+			} else {
+				l.attempts[ip] = kept
+			}
+		}
+		if len(l.attempts) >= 10000 {
+			return false
+		}
+	}
+	l.attempts[key] = append(recent, now)
+	return true
+}
+
+// clear removes failed attempts after a successful login
+func (l *loginRateLimiter) clear(key string) {
+	l.mu.Lock()
+	delete(l.attempts, key)
+	l.mu.Unlock()
+}
+
+// decodeJSON reads a size limited request body
+func decodeJSON(w http.ResponseWriter, r *http.Request, destination any) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBytes)
+	decoder := json.NewDecoder(r.Body)
+	if err := decoder.Decode(destination); err != nil {
+		writeError(w, http.StatusBadRequest, "Request data is invalid or too large.")
+		return false
+	}
+	return true
+}
+
+// writeJSON sends a value as a JSON response
+func writeJSON(w http.ResponseWriter, status int, value any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(value); err != nil {
+		log.Printf("write JSON response: %v", err)
+	}
+}
+
+// writeError sends a JSON error with the requested status.
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, map[string]string{"error": message})
+}
+
+// randomToken makes a URL safe token from secure random bytes.
+func randomToken(bytes int) (string, error) {
+	value := make([]byte, bytes)
+	if _, err := rand.Read(value); err != nil {
+		return "", err
+	}
+	return base64.RawURLEncoding.EncodeToString(value), nil
+}
+
+// tokenHash stores a digest instead of a raw session token.
+func tokenHash(token string) []byte {
+	hash := sha256.Sum256([]byte(token))
+	return hash[:]
+}
+
+// validUsername checks the route format and reserved names.
+func validUsername(username string) bool {
+	if len(username) < 2 || len(username) > 40 || !usernamePattern.MatchString(username) {
+		return false
+	}
+	switch strings.ToLower(username) {
+	case "login", "edit", "api", "assets", "presets":
+		return false
+	default:
+		return true
+	}
+}
+
+// clientIP reads the proxy address or falls back to the remote address.
+func clientIP(r *http.Request) string {
+	if forwarded := strings.Split(r.Header.Get("X-Forwarded-For"), ","); len(forwarded) > 0 {
+		if ip := net.ParseIP(strings.TrimSpace(forwarded[0])); ip != nil {
+			return ip.String()
+		}
+	}
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
+}
+
+// envOr returns a trimmed environment value or its fallback.
+func envOr(key, fallback string) string {
+	if value := strings.TrimSpace(os.Getenv(key)); value != "" {
+		return value
+	}
+	return fallback
+}
+
+// loadDotEnv reads local environment values without overriding existing ones.
+func loadDotEnv(path string) error {
+	file, err := os.Open(path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		key, value, ok := strings.Cut(line, "=")
+		if !ok {
+			continue
+		}
+		key, value = strings.TrimSpace(key), strings.TrimSpace(value)
+		if len(value) > 1 && ((value[0] == '"' && value[len(value)-1] == '"') || (value[0] == '\'' && value[len(value)-1] == '\'')) {
+			value = value[1 : len(value)-1]
+		}
+		if key != "" && os.Getenv(key) == "" {
+			if err := os.Setenv(key, value); err != nil {
+				return err
+			}
+		}
+	}
+	return scanner.Err()
+}
+
+// sessionFromContext returns the session attached by the auth middleware.
+func sessionFromContext(r *http.Request) sessionContext {
+	session, _ := r.Context().Value(sessionKey{}).(sessionContext)
+	return session
+}
+
+type sessionKey struct{}
+
+// withSession attaches an authenticated session to the request context.
+func withSession(r *http.Request, session sessionContext) *http.Request {
+	return r.WithContext(context.WithValue(r.Context(), sessionKey{}, session))
+}

@@ -1,0 +1,4 @@
+{$KOTO_DOMAIN} {
+  encode zstd gzip
+  reverse_proxy koto:8080
+}

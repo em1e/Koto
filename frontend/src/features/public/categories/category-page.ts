@@ -1,0 +1,174 @@
+import type { Category, Portfolio } from "../../../domain/portfolio";
+import { categoryPath, escapeHtml, isCategoryPubliclyVisible, projectTagsForCategory } from "../../../shared/html";
+import { cardHoverEffectClass, headingAlignmentClass, navigationLayoutClasses, navigationVariantClass, sectionHeadingAlignment } from "../../../shared/style-utilities";
+import { youtubeEmbedUrl } from "../../../shared/media";
+import { renderFeaturedProject, renderGalleryCard } from "../projects/project-view";
+import { renderPublicNav } from "../shared/public-navigation";
+import { renderCertificationsSection, renderPortfolioFooter } from "../portfolio-home";
+import * as buttonStyles from "../../../shared/styles/buttons";
+import * as commonStyles from "../../../shared/styles/common";
+import * as publicStyles from "../../../shared/styles/public";
+
+// build a category page with featured work and the project gallery.
+export function renderCategoryPage(portfolio: Portfolio, slug: string, category: Category): string {
+  const children = portfolio.categories.filter((item) =>
+    item.parentId === category.id && isCategoryPubliclyVisible(item, portfolio.categories),
+  );
+  const relatedCategoryIds = new Set([category.id, ...children.map((child) => child.id)]);
+  const related = portfolio.projects.filter((project) =>
+    project.categoryIds.some((id) => relatedCategoryIds.has(id)),
+  );
+  const categoryImages = [
+    ...(category.media ?? []),
+    ...(portfolio.settings.includeProjectEvidenceInCategoryImages
+      ? related.flatMap((project) => project.proof.filter((block) => block.type === "image"))
+      : []),
+    ...(portfolio.settings.includeExperienceEvidenceInCategoryImages
+      ? portfolio.settings.experience
+        .filter((item) => item.categoryIds.some((id) => relatedCategoryIds.has(id)))
+        .flatMap((item) => item.evidenceImages.map((value) => ({ type: "image" as const, value })))
+      : []),
+  ].filter((item, index, all) =>
+    item.type !== "image" || all.findIndex((other) => other.type === "image" && other.value === item.value) === index,
+  );
+  const selected = new Set(category.featuredProjectIds ?? []);
+  const featured = related.filter((project) => selected.has(project.id));
+  const gallery = related.filter((project) => !selected.has(project.id));
+  const relatedCertifications = renderCertificationsSection(portfolio, relatedCategoryIds);
+
+  const tags = [
+    ...projectTagsForCategory(category.id, portfolio.categories, portfolio.projects),
+    ...(category.skillIds ?? [])
+      .map((id) => portfolio.settings.skillCatalog.find((skill) => skill.id === id)?.name)
+      .filter((name): name is string => Boolean(name)),
+  ].filter((tag, index, all) => all.indexOf(tag) === index);
+  const bannerImage = category.banner || category.media?.find((item) => item.type === "image")?.value;
+  const banner = portfolio.settings.showCategoryBanners && bannerImage
+    ? `
+      <div class="${publicStyles.categoryBannerClasses}" style="background-image:url('${escapeHtml(bannerImage)}');background-position:${category.bannerPositionX}% ${category.bannerPositionY}%"></div>
+    `
+    : "";
+  const tagList = portfolio.settings.showCategoryTags && tags.length
+    ? `
+      <div class="${publicStyles.categoryTagPanelClasses}">
+        ${portfolio.settings.categoryTagsHeading.trim() ? `<span class="category-tags-heading ${headingAlignmentClass(sectionHeadingAlignment(portfolio.settings, portfolio.settings.categoryTagsHeadingAlignment))} ${commonStyles.eyebrowClasses}">${escapeHtml(portfolio.settings.categoryTagsHeading)}</span>` : ""}
+        ${tags.map((tag) => `<span class="${commonStyles.tagClasses}">${escapeHtml(tag)}</span>`).join("")}
+      </div>
+    `
+    : "";
+  const media = categoryImages.length
+    ? `
+      <section class="${publicStyles.categoryMediaPanelClasses}">
+        ${categoryImages.map((item) => {
+          if (item.type === "image") {
+            return `
+              <div class="category-media-item">
+                <img class="category-media-image" src="${escapeHtml(item.value)}" alt="" loading="lazy" />
+              </div>
+            `;
+          }
+
+          return `
+            <div class="category-media-item">
+              <iframe class="youtube-embed category-youtube" src="${youtubeEmbedUrl(item.value) ?? ""}" title="${escapeHtml(category.name)} video" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+            </div>
+          `;
+        }).join("")}
+      </section>
+    `
+    : "";
+  const childLinks = children.length
+    ? `
+      <nav class="${publicStyles.subcategoryNavigationPanelClasses}" aria-label="Sub-categories">
+        ${children.map((child) => `
+          <a href="/${encodeURIComponent(slug)}/${categoryPath(child.id, portfolio.categories)}">${escapeHtml(child.name)}</a>
+        `).join("")}
+      </nav>
+    `
+    : "";
+  const featuredWork = featured.length
+    ? `
+      <section class="featured-work [padding-top:var(--category-page-spacing,_43px)]">
+        ${portfolio.settings.featuredWorkHeading.trim() ? `<div class="${publicStyles.publicSectionHeadingClasses} ${headingAlignmentClass(sectionHeadingAlignment(portfolio.settings, portfolio.settings.featuredWorkHeadingAlignment))}">
+          <div>
+            <h2>${escapeHtml(portfolio.settings.featuredWorkHeading)}</h2>
+          </div>
+        </div>` : ""}
+        <div class="featured-projects [display:grid] [gap:18px]">
+          ${featured.map((project, index) => renderFeaturedProject(
+            project,
+            index,
+            portfolio.settings.showProjectDates && portfolio.settings.showCategoryFeaturedDates,
+            portfolio.settings.showProjectTags && portfolio.settings.showCategoryFeaturedTags,
+            portfolio.settings.projectDateFormat,
+            {
+              cover: portfolio.settings.showCategoryFeaturedCover,
+              description: portfolio.settings.showCategoryFeaturedDescription,
+              story: portfolio.settings.showCategoryFeaturedStory,
+              layout: portfolio.settings.featuredProjectLayout,
+              alignment: portfolio.settings.featuredProjectTextAlignment,
+            },
+            (project.skillIds ?? []).map((id) => portfolio.settings.skillCatalog.find((skill) => skill.id === id)?.name).filter((name): name is string => Boolean(name)),
+          )).join("")}
+        </div>
+      </section>
+    `
+    : "";
+  const projectGallery = gallery.length
+    ? `
+      <div class="public-gallery ${portfolio.settings.showProjectHover ? "projects-hover-preview" : ""} ${publicStyles.publicGalleryClasses}">
+        ${gallery.map((project, index) => renderGalleryCard(project, portfolio, index)).join("")}
+      </div>
+    `
+    : `
+      <div class="${publicStyles.publicEmptyClasses}">
+        <h3>${featured.length ? "That’s the whole collection." : "No projects yet"}</h3>
+      </div>
+    `;
+
+  return `
+    <div class="public-site section-background-${portfolio.settings.sectionBackgroundMode} ${cardHoverEffectClass(portfolio.settings.cardHoverEffect)} ${navigationVariantClass(portfolio.settings.nav)} ${navigationLayoutClasses(portfolio.settings.nav)} ${publicStyles.publicSiteClasses}">
+      ${renderPublicNav(portfolio, slug)}
+      <main class="${publicStyles.publicMainClasses}">
+        ${banner}
+        <a class="public-back-link [display:inline-block] [color:var(--muted)] [font-size:10px] [text-decoration:none] [&:hover]:[color:var(--accent)]" href="/${encodeURIComponent(slug)}">← All work</a>
+        <section class="${publicStyles.categoryHeroClasses}">
+          <h1>${escapeHtml(category.name)}</h1>
+          ${category.summary ? `<p class="[margin:0_0_8px] [font-weight:600]">${escapeHtml(category.summary)}</p>` : ""}
+          <p>${escapeHtml(category.description || `A collection of ${category.name.toLowerCase()} projects.`)}</p>
+        </section>
+        ${tagList}
+        ${media}
+        ${childLinks}
+        ${relatedCertifications}
+        ${featuredWork}
+        <section class="category-gallery [padding-top:var(--category-page-spacing,_43px)] [padding-bottom:34px]">
+          ${portfolio.settings.categoryGalleryHeading.trim() ? `<div class="${publicStyles.publicSectionHeadingClasses} ${headingAlignmentClass(sectionHeadingAlignment(portfolio.settings, portfolio.settings.categoryGalleryHeadingAlignment))}">
+            <div>
+              <h2>${escapeHtml(portfolio.settings.categoryGalleryHeading)}</h2>
+            </div>
+          </div>` : ""}
+          ${projectGallery}
+        </section>
+        ${renderPortfolioFooter(portfolio, slug)}
+      </main>
+      <div id="public-modal"></div>
+    </div>
+  `;
+}
+
+// show a "not found" page within the portfolio's theme
+export function renderNotFound(portfolio: Portfolio, slug: string): string {
+  return `
+    <div class="public-site ${cardHoverEffectClass(portfolio.settings.cardHoverEffect)} ${navigationVariantClass(portfolio.settings.nav)} ${navigationLayoutClasses(portfolio.settings.nav)} ${publicStyles.publicSiteClasses}">
+      ${renderPublicNav(portfolio, slug)}
+      <main class="${publicStyles.publicMainCategoryPageClasses}">
+        <h1>Category not found</h1>
+        <p>That category may have moved or been renamed.</p>
+        <a class="${buttonStyles.outlineButtonClasses}" href="/${encodeURIComponent(slug)}">
+          Back to the portfolio <span>→</span>
+        </a>
+      </main>
+    </div>
+  `;
+}

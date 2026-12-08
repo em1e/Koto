@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: koto
+    runtime: docker
+    plan: starter
+    healthCheckPath: /api/health
+    disk:
+      name: koto-data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: KOTO_ENV
+        value: production
+      - key: KOTO_COOKIE_SECURE
+        value: "true"
+      - key: KOTO_DATABASE_PATH
+        value: /data/koto.db
+      - key: KOTO_STATIC_DIR
+        value: /app/frontend/dist
+      - key: KOTO_USER_1_INITIAL_PWD
+        sync: false
+      - key: KOTO_USER_2_INITIAL_PWD
+        sync: false

@@ -1,0 +1,215 @@
+package main
+
+import (
+	"bytes"
+	"database/sql"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"golang.org/x/crypto/bcrypt"
+)
+
+// testApp starts a temporary server with isolated test accounts
+func testApp(t *testing.T) (*app, *httptest.Server) {
+	t.Helper()
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "koto.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	db.SetMaxOpenConns(1)
+	if err := initializeDatabase(db); err != nil {
+		t.Fatal(err)
+	}
+	accounts := []bootstrapAccount{
+		{key: "mie", username: "mie", password: "mie-test-password-2026"},
+		{key: "manda", username: "manda", password: "manda-test-password-2026"},
+	}
+	if err := provisionAccounts(db, accounts); err != nil {
+		t.Fatal(err)
+	}
+	dummyPasswordHash, err = bcrypt.GenerateFromPassword([]byte("not-a-real-password"), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := &app{
+		db:           db,
+		staticDir:    "../frontend/dist",
+		loginLimiter: &loginRateLimiter{attempts: make(map[string][]time.Time)},
+	}
+	httpServer := httptest.NewServer(server.routes())
+	t.Cleanup(func() {
+		httpServer.Close()
+		_ = db.Close()
+	})
+	return server, httpServer
+}
+
+func TestListenAddressUsesRenderPort(t *testing.T) {
+	t.Setenv("KOTO_LISTEN_ADDR", "")
+	t.Setenv("PORT", "10000")
+	if got := listenAddress(); got != "0.0.0.0:10000" {
+		t.Fatalf("listenAddress() = %q, want %q", got, "0.0.0.0:10000")
+	}
+
+	t.Setenv("KOTO_LISTEN_ADDR", "127.0.0.1:8081")
+	if got := listenAddress(); got != "127.0.0.1:8081" {
+		t.Fatalf("listenAddress() with explicit address = %q, want %q", got, "127.0.0.1:8081")
+	}
+}
+
+// loginForTest signs in and returns the session cookie and CSRF token
+func loginForTest(t *testing.T, server *httptest.Server, username, password string) (*http.Cookie, string) {
+	t.Helper()
+	body, _ := json.Marshal(map[string]string{"username": username, "password": password})
+	request, _ := http.NewRequest(http.MethodPost, server.URL+"/api/auth/login", bytes.NewReader(body))
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Origin", server.URL)
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("login status = %d", response.StatusCode)
+	}
+	var result struct {
+		CSRFToken string `json:"csrfToken"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&result); err != nil {
+		t.Fatal(err)
+	}
+	cookie := response.Cookies()[0]
+	if !cookie.HttpOnly || cookie.SameSite != http.SameSiteLaxMode {
+		t.Fatalf("session cookie is not protected: %#v", cookie)
+	}
+	return cookie, result.CSRFToken
+}
+
+func TestPortfolioAuthenticationOwnershipAndAccountRename(t *testing.T) {
+	_, server := testApp(t)
+	mieCookie, mieCSRF := loginForTest(t, server, "mie", "mie-test-password-2026")
+	mandaCookie, _ := loginForTest(t, server, "manda", "manda-test-password-2026")
+
+	unauthorized, err := http.Get(server.URL + "/api/portfolio")
+	if err != nil {
+		t.Fatal(err)
+	}
+	unauthorized.Body.Close()
+	if unauthorized.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("unauthorized portfolio status = %d", unauthorized.StatusCode)
+	}
+
+	payload := []byte(`{"portfolio":{"settings":{},"categories":[],"projects":[],"projectTemplates":[]}}`)
+	request, _ := http.NewRequest(http.MethodPut, server.URL+"/api/portfolio", bytes.NewReader(payload))
+	request.AddCookie(mieCookie)
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Origin", server.URL)
+	request.Header.Set("X-CSRF-Token", mieCSRF)
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("save portfolio status = %d", response.StatusCode)
+	}
+
+	public, err := http.Get(server.URL + "/api/portfolios/mie")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer public.Body.Close()
+	if public.StatusCode != http.StatusOK {
+		t.Fatalf("public portfolio status = %d", public.StatusCode)
+	}
+	var saved map[string]json.RawMessage
+	if err := json.NewDecoder(public.Body).Decode(&saved); err != nil {
+		t.Fatal(err)
+	}
+	var settings map[string]string
+	if err := json.Unmarshal(saved["settings"], &settings); err != nil {
+		t.Fatal(err)
+	}
+	if settings["portfolioPath"] != "mie" {
+		t.Fatalf("portfolio path = %q", settings["portfolioPath"])
+	}
+
+	otherPortfolio, _ := http.NewRequest(http.MethodGet, server.URL+"/api/portfolio", nil)
+	otherPortfolio.AddCookie(mandaCookie)
+	response, err = http.DefaultClient.Do(otherPortfolio)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	var empty struct {
+		Portfolio any `json:"portfolio"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&empty); err != nil {
+		t.Fatal(err)
+	}
+	if response.StatusCode != http.StatusOK || empty.Portfolio != nil {
+		t.Fatalf("Manda received another user's portfolio: status=%d body=%#v", response.StatusCode, empty)
+	}
+
+	profile, _ := json.Marshal(map[string]string{
+		"username": "mie-new", "email": "mie@example.com", "currentPassword": "mie-test-password-2026",
+	})
+	request, _ = http.NewRequest(http.MethodPost, server.URL+"/api/profile", bytes.NewReader(profile))
+	request.AddCookie(mieCookie)
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Origin", server.URL)
+	request.Header.Set("X-CSRF-Token", mieCSRF)
+	response, err = http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("profile update status = %d", response.StatusCode)
+	}
+	renamed, err := http.Get(server.URL + "/api/portfolios/mie-new")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer renamed.Body.Close()
+	if renamed.StatusCode != http.StatusOK {
+		t.Fatalf("renamed public portfolio status = %d", renamed.StatusCode)
+	}
+}
+
+func TestMutationsRequireOriginAndCSRF(t *testing.T) {
+	_, server := testApp(t)
+	cookie, _ := loginForTest(t, server, "mie", "mie-test-password-2026")
+	request, _ := http.NewRequest(http.MethodPut, server.URL+"/api/portfolio", bytes.NewReader([]byte(`{"portfolio":{}}`)))
+	request.AddCookie(cookie)
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Origin", server.URL)
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusForbidden {
+		t.Fatalf("missing CSRF token status = %d", response.StatusCode)
+	}
+}
+
+func TestLoginRateLimit(t *testing.T) {
+	limiter := &loginRateLimiter{attempts: make(map[string][]time.Time)}
+	now := time.Now()
+	for attempt := 0; attempt < 5; attempt++ {
+		if !limiter.allow("192.0.2.1", now) {
+			t.Fatalf("attempt %d unexpectedly blocked", attempt+1)
+		}
+	}
+	if limiter.allow("192.0.2.1", now) {
+		t.Fatal("sixth attempt was not blocked")
+	}
+	if !limiter.allow("192.0.2.2", now) {
+		t.Fatal("independent IP was blocked")
+	}
+}

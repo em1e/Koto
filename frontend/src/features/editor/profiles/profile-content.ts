@@ -1,0 +1,283 @@
+import { newId, type CustomSection, type Portfolio, type Settings, type SocialLink } from "../../../domain/portfolio";
+import { escapeHtml } from "../../../shared/html";
+import { compressImageFile } from "../../../shared/media";
+import * as buttonStyles from "../../../shared/styles/buttons";
+import * as editorStyles from "../../../shared/styles/editor";
+
+const socialPlatforms: SocialLink["platform"][] = ["GitHub", "LinkedIn", "Instagram", "Behance"];
+const languageProficiencyOptions: [Settings["languages"][number]["proficiency"], string][] = [
+  ["A1", "Beginner (A1)"],
+  ["A2", "Beginner (A2)"],
+  ["B1", "Intermediate (B1)"],
+  ["B2", "Intermediate (B2)"],
+  ["C1", "Advanced (C1)"],
+  ["C2", "Advanced (C2)"],
+  ["fluent", "Fluent"],
+  ["native", "Native"],
+  ["native-rusty", "Native (rusty)"],
+];
+
+export function renderProfileContentTab(portfolio: Portfolio, account: { username: string; email: string }): string {
+  const { settings } = portfolio;
+  const socialInputs = socialPlatforms.map((platform) => {
+    const saved = settings.socialLinks.find((link) => link.platform === platform);
+    return `<label>${platform}<input type="url" data-social-platform="${platform}" value="${escapeHtml(saved?.url ?? "")}" placeholder="https://${platform.toLowerCase()}.com/your-name" /></label>`;
+  }).join("");
+  const picturePreview = settings.profilePicture
+    ? `<img data-profile-picture-preview src="${escapeHtml(settings.profilePicture)}" alt="Current profile picture" class="[max-width:180px] [max-height:180px] [border-radius:8px] [object-fit:cover]" />`
+    : `<p data-profile-picture-empty class="[margin:0] [color:var(--muted)] [font-size:10px]">No profile picture uploaded.</p>`;
+  const resumePreview = settings.resumePdf
+    ? `<div data-resume-preview-container class="[display:grid] [gap:8px]"><iframe data-resume-preview title="Current resume PDF preview" src="${escapeHtml(settings.resumePdf)}" class="[width:100%] [height:280px] [border:1px_solid_var(--line)] [border-radius:8px]"></iframe><a href="${escapeHtml(settings.resumePdf)}" target="_blank" rel="noreferrer">Open ${escapeHtml(settings.resumeFilename || "current resume")}</a></div>`
+    : `<div data-resume-preview-container><p data-resume-empty class="[margin:0] [color:var(--muted)] [font-size:10px]">No resume uploaded.</p></div>`;
+  return `
+    <section class="${editorStyles.tabPageClasses}">
+      <div class="${editorStyles.pageHeadingClasses}">
+        <div><h1>Profile</h1><p>Manage account details, public profile content, and your About page.</p></div>
+      </div>
+      <form data-form="profile" class="profile-content-form ${editorStyles.settingsFormClasses} [width:min(920px,_100%)]">
+        ${profileGroup("Account", `
+          <label>Portfolio name<input name="title" value="${escapeHtml(settings.title)}" maxlength="60" required /></label>
+          <label>Username<input name="profileUsername" value="${escapeHtml(account.username)}" maxlength="40" pattern="[A-Za-z0-9]+(-[A-Za-z0-9]+)*" required /><span class="optional">Also updates the portfolio URL: /<span data-portfolio-path-preview>${escapeHtml(account.username)}</span></span></label>
+          <label>Account email<input name="profileEmail" type="email" value="${escapeHtml(account.email)}" /></label>
+          <div class="form-grid [display:grid] [grid-template-columns:1.5fr_1fr] [gap:12px] max-[520px]:[grid-template-columns:1fr]">
+            <label>Current password<input name="currentPassword" type="password" autocomplete="current-password" /></label>
+            <label>New password<input name="newPassword" type="password" autocomplete="new-password" minlength="12" placeholder="At least 12 characters" /></label>
+          </div>
+          <label>Confirm new password<input name="confirmNewPassword" type="password" autocomplete="new-password" minlength="12" /></label>
+          <p class="[margin:0] [color:var(--muted)] [font-size:10px]">Enter your current password to save account changes. Leave the new password blank to keep it.</p>
+        `, true)}
+        ${profileGroup("About", `
+          <div class="[display:grid] [gap:6px]">
+            <h3 class="[margin:0] [font-size:12px] [font-weight:600]">Homepage</h3>
+            <p class="[margin:0] [color:var(--muted)] [font-size:10px]">The short introduction and profile image shown on your homepage.</p>
+          </div>
+          <label>Small introduction line<input name="heroEyebrow" value="${escapeHtml(settings.heroEyebrow)}" maxlength="100" /></label>
+          <label>Homepage title<input name="heroTitle" value="${escapeHtml(settings.heroTitle || settings.title)}" maxlength="80" /></label>
+          <label>Homepage introduction<textarea name="heroDescription" rows="3" maxlength="220">${escapeHtml(settings.heroDescription || settings.subtitle)}</textarea></label>
+          <label>About heading<input name="aboutTitle" value="${escapeHtml(settings.aboutTitle)}" maxlength="80" /></label>
+          <label>Short introduction<textarea name="aboutText" rows="4">${escapeHtml(settings.aboutText)}</textarea></label>
+          <div class="image-upload-row [display:grid] [grid-template-columns:minmax(0,_1fr)_34px] [align-items:end] [gap:8px] [&_label]:[min-width:0]">
+            <label>Profile picture<input name="profilePictureFile" type="file" accept="image/*" /></label>
+            <input type="checkbox" name="removeProfilePicture" hidden />
+            <button type="button" class="image-clear ${settings.profilePicture ? "" : "hidden"} ${editorStyles.imageClearClasses}" data-action="clear-setting-image" data-field="profilePicture" aria-label="Remove saved profile picture">×</button>
+          </div>
+          <input type="hidden" name="profilePictureStored" value="${escapeHtml(settings.profilePicture)}" />
+          <div data-profile-picture-preview-container class="[display:grid] [gap:8px]">${picturePreview}</div>
+          <div class="[display:grid] [gap:6px] [margin-top:8px]">
+            <h3 class="[margin:0] [font-size:12px] [font-weight:600]">About page</h3>
+            <p class="[margin:0] [color:var(--muted)] [font-size:10px]">Add a longer introduction for visitors who want to read more.</p>
+          </div>
+          <label>Page heading<input name="aboutPageTitle" value="${escapeHtml(settings.aboutPageTitle)}" maxlength="80" /></label>
+          <label>Longer introduction<textarea name="aboutPageText" rows="8" placeholder="Share more about who you are, what inspires your work, or the story behind your portfolio.">${escapeHtml(settings.aboutPageText)}</textarea></label>
+          <p class="[margin:0] [color:var(--muted)] [font-size:10px]">The About page is linked from your portfolio when it has content enabled in Settings → About.</p>
+        `)}
+        ${profileGroup("Skills", `
+          <label>Skills heading<input name="skillsHeading" value="${escapeHtml(settings.skillsHeading)}" maxlength="60" /></label>
+          <p class="[margin:0] [color:var(--muted)] [font-size:10px]">Create skills once, group them into sections, set proficiency, then connect them to projects, categories, experience, education, and certifications.</p>
+          <div class="skill-sections-list [display:grid] [gap:10px]">
+            ${settings.skillSections.map(renderSkillSection).join("")}
+          </div>
+          <button type="button" class="${buttonStyles.outlineButtonClasses}" data-action="add-skill-section">+ Add skill section</button>
+          <div class="skill-catalog-list [display:grid] [gap:10px]">
+            ${settings.skillCatalog.map((skill) => renderSkill(skill, settings.skillSections)).join("")}
+          </div>
+          <button type="button" class="${buttonStyles.outlineButtonClasses}" data-action="add-skill">+ Add a skill</button>
+        `)}
+        ${profileGroup("Languages", `
+          <p class="[margin:0] [color:var(--muted)] [font-size:10px]">Add the languages you speak and choose a proficiency level. Visibility and layout are controlled in Settings → About.</p>
+          <label>Languages heading<input name="languagesHeading" value="${escapeHtml(settings.languagesHeading)}" maxlength="60" /></label>
+          <div class="language-list [display:grid] [gap:10px]">${settings.languages.map(renderLanguage).join("")}</div>
+          <button type="button" class="${buttonStyles.outlineButtonClasses}" data-action="add-language">+ Add a language</button>
+        `)}
+        ${profileGroup("Contact and links", `
+          <label>City or location<input name="contactCity" value="${escapeHtml(settings.contactCity)}" maxlength="100" placeholder="Portland, Oregon" /></label>
+          <label>Phone number<input name="contactPhone" type="tel" value="${escapeHtml(settings.contactPhone)}" placeholder="+1 555 010 1234" /></label>
+          <p class="[margin:0] [color:var(--muted)] [font-size:10px]">The account email above is also used as your public contact email.</p>
+          ${socialInputs}
+          <div class="image-upload-row [display:grid] [grid-template-columns:minmax(0,_1fr)_34px] [align-items:end] [gap:8px] [&_label]:[min-width:0]">
+            <label>Resume / CV (PDF)<input name="resumePdfFile" type="file" accept="application/pdf,.pdf" /></label>
+            <input type="checkbox" name="removeResumePdf" hidden />
+            <button type="button" class="image-clear ${settings.resumePdf ? "" : "hidden"} ${editorStyles.imageClearClasses}" data-action="clear-resume" aria-label="Remove saved resume">×</button>
+          </div>
+          <input type="hidden" name="resumePdfStored" value="${escapeHtml(settings.resumePdf)}" />
+          <input type="hidden" name="resumeFilenameStored" value="${escapeHtml(settings.resumeFilename)}" />
+          ${resumePreview}
+          <label>Resume button text<input name="resumeLabel" value="${escapeHtml(settings.resumeLabel)}" maxlength="60" /></label>
+        `)}
+        <div class="[display:flex] [justify-content:end]">
+          <button type="submit" class="${buttonStyles.primaryButtonClasses}">Save profile</button>
+        </div>
+      </form>
+    </section>
+  `;
+}
+
+function profileGroup(title: string, content: string, open = false): string {
+  return `<details class="settings-section [display:block] [padding-bottom:18px] [border-bottom:1px_solid_var(--line)]" ${open ? "open" : ""}><summary class="${editorStyles.sectionTitleClasses}"><h2>${title}</h2><i aria-hidden="true"></i></summary><div class="settings-section-content [display:grid] [gap:18px] [padding-top:16px]">${content}</div></details>`;
+}
+
+function renderCustomSection(section: CustomSection): string {
+  return `
+    <article class="custom-section-entry [display:grid] [gap:10px] [padding:12px] [border:1px_solid_var(--line)] [border-radius:8px] [background:#faf9f7]" data-id="${escapeHtml(section.id)}">
+      <div class="[display:flex] [justify-content:space-between] [gap:12px]">
+        <label class="[flex:1]">Section title<input data-field="title" value="${escapeHtml(section.title)}" maxlength="80" /></label>
+        <button type="button" class="${editorStyles.deleteButtonClasses}" data-action="remove-custom-section">Remove</button>
+      </div>
+      <label>Text<textarea data-field="body" rows="4">${escapeHtml(section.body)}</textarea></label>
+    </article>
+  `;
+}
+
+export function renderNewCustomSection(): string {
+  return renderCustomSection({ id: newId(), title: "", body: "" });
+}
+
+function renderSkillSection(section: { id: string; name: string; description: string }): string {
+  return `<article class="skill-section-entry [display:grid] [grid-template-columns:1fr_auto] [gap:8px] [padding:10px] [border:1px_solid_var(--line)] [border-radius:8px]" data-id="${escapeHtml(section.id)}">
+    <input type="hidden" name="skillSectionId" value="${escapeHtml(section.id)}" />
+    <label>Skill section<input name="skillSectionName" value="${escapeHtml(section.name)}" maxlength="60" placeholder="Design" /></label>
+    <button type="button" class="${editorStyles.deleteButtonClasses}" data-action="remove-skill-section" aria-label="Remove skill section">Remove</button>
+    <label class="[grid-column:1_/_-1]">Description<input name="skillSectionDescription" value="${escapeHtml(section.description)}" maxlength="140" placeholder="Visual and communication skills" /></label>
+  </article>`;
+}
+
+function renderSkill(skill: Settings["skillCatalog"][number], sections: Settings["skillSections"]): string {
+  return `<article class="skill-entry [display:grid] [grid-template-columns:1.2fr_1fr_1fr_auto] [align-items:end] [gap:8px] [padding:10px] [border:1px_solid_var(--line)] [border-radius:8px] max-[650px]:[grid-template-columns:1fr_1fr]" data-id="${escapeHtml(skill.id)}">
+    <input type="hidden" name="skillId" value="${escapeHtml(skill.id)}" />
+    <label>Skill<input name="skillName" value="${escapeHtml(skill.name)}" maxlength="60" placeholder="Illustration" /></label>
+    <label>Section<select name="skillSection">${sections.map((section) => `<option value="${escapeHtml(section.id)}" ${skill.sectionId === section.id ? "selected" : ""}>${escapeHtml(section.name || "Untitled section")}</option>`).join("")}<option value="" ${!skill.sectionId || !sections.some((section) => section.id === skill.sectionId) ? "selected" : ""}>Uncategorized</option></select></label>
+    <label>Proficiency<select name="skillProficiency">${[1, 2, 3, 4, 5].map((level) => `<option value="${level}" ${skill.proficiency === level ? "selected" : ""}>${level} / 5</option>`).join("")}</select></label>
+    <button type="button" class="${editorStyles.deleteButtonClasses}" data-action="remove-skill" aria-label="Remove skill">Remove</button>
+  </article>`;
+}
+
+function renderLanguage(language: Settings["languages"][number]): string {
+  return `<article class="language-entry [display:grid] [grid-template-columns:1.2fr_1fr_auto] [align-items:end] [gap:8px] [padding:10px] [border:1px_solid_var(--line)] [border-radius:8px] max-[650px]:[grid-template-columns:1fr_1fr]" data-id="${escapeHtml(language.id)}">
+    <input type="hidden" name="languageId" value="${escapeHtml(language.id)}" />
+    <label>Language<input name="languageName" value="${escapeHtml(language.name)}" maxlength="60" placeholder="English" /></label>
+    <label>Proficiency<select name="languageProficiency">${languageProficiencyOptions.map(([value, label]) => `<option value="${value}" ${language.proficiency === value ? "selected" : ""}>${label}</option>`).join("")}</select></label>
+    <button type="button" class="${editorStyles.deleteButtonClasses}" data-action="remove-language" aria-label="Remove language">Remove</button>
+  </article>`;
+}
+
+export function renderNewLanguage(): string {
+  return renderLanguage({ id: newId(), name: "", proficiency: "B1" });
+}
+
+export function renderNewSkill(sections: Settings["skillSections"]): string {
+  return renderSkill({ id: newId(), name: "", proficiency: 3, sectionId: "" }, sections);
+}
+
+export function renderNewSkillSection(): string {
+  return renderSkillSection({ id: newId(), name: "", description: "" });
+}
+
+export async function collectProfileContent(form: HTMLFormElement, settings: Settings): Promise<Partial<Settings>> {
+  const pictureFile = form.querySelector<HTMLInputElement>('[name="profilePictureFile"]')?.files?.[0];
+  const removePicture = form.querySelector<HTMLInputElement>('[name="removeProfilePicture"]')?.checked ?? false;
+  const resumeFile = form.querySelector<HTMLInputElement>('[name="resumePdfFile"]')?.files?.[0];
+  const resumePdf = form.querySelector<HTMLInputElement>('[name="removeResumePdf"]')?.checked
+    ? ""
+    : resumeFile ? await readPdf(resumeFile) : String(new FormData(form).get("resumePdfStored") || settings.resumePdf);
+    
+  const resumeFilename = form.querySelector<HTMLInputElement>('[name="removeResumePdf"]')?.checked
+    ? ""
+    : resumeFile?.name ?? String(new FormData(form).get("resumeFilenameStored") || settings.resumeFilename);
+
+  const customSections = [...form.querySelectorAll<HTMLElement>(".custom-section-entry")].map((entry): CustomSection => ({
+    id: entry.dataset.id ?? newId(),
+    title: entry.querySelector<HTMLInputElement>('[data-field="title"]')?.value.trim() ?? "",
+    body: entry.querySelector<HTMLTextAreaElement>('[data-field="body"]')?.value.trim() ?? "",
+  })).filter((section) => section.title && section.body);
+
+  const skillSections = [...form.querySelectorAll<HTMLElement>(".skill-section-entry")].map((entry) => ({
+    id: entry.querySelector<HTMLInputElement>('[name="skillSectionId"]')?.value ?? newId(),
+    name: entry.querySelector<HTMLInputElement>('[name="skillSectionName"]')?.value.trim() ?? "",
+    description: entry.querySelector<HTMLInputElement>('[name="skillSectionDescription"]')?.value.trim() ?? "",
+  })).filter((section) => section.name);
+
+  const skillCatalog = [...form.querySelectorAll<HTMLElement>(".skill-entry")].map((entry) => ({
+    id: entry.querySelector<HTMLInputElement>('[name="skillId"]')?.value ?? newId(),
+    name: entry.querySelector<HTMLInputElement>('[name="skillName"]')?.value.trim() ?? "",
+    sectionId: entry.querySelector<HTMLSelectElement>('[name="skillSection"]')?.value ?? "",
+    proficiency: Number(entry.querySelector<HTMLSelectElement>('[name="skillProficiency"]')?.value ?? 3),
+  })).filter((skill) => skill.name);
+
+  const languages = [...form.querySelectorAll<HTMLElement>(".language-entry")].map((entry) => {
+    const proficiency = entry.querySelector<HTMLSelectElement>('[name="languageProficiency"]')?.value;
+    const knownProficiency = languageProficiencyOptions.find(([value]) => value === proficiency)?.[0] ?? "B1";
+    return {
+      id: entry.querySelector<HTMLInputElement>('[name="languageId"]')?.value ?? newId(),
+      name: entry.querySelector<HTMLInputElement>('[name="languageName"]')?.value.trim() ?? "",
+      proficiency: knownProficiency,
+    };
+  }).filter((language) => language.name);
+
+  const duplicateLanguage = languages.find((language, index) =>
+    languages.findIndex((other) => other.name.toLowerCase() === language.name.toLowerCase()) !== index,
+  );
+  if (duplicateLanguage) throw new Error(`The language "${duplicateLanguage.name}" is listed more than once.`);
+
+  const duplicateSkill = skillCatalog.find((skill, index) =>
+    skillCatalog.findIndex((other) => other.name.toLowerCase() === skill.name.toLowerCase()) !== index,
+  );
+  if (duplicateSkill) throw new Error(`The skill "${duplicateSkill.name}" is listed more than once.`);
+
+  const socialLinks = socialPlatforms.map((platform): SocialLink | null => {
+    const input = form.querySelector<HTMLInputElement>(`[data-social-platform="${platform}"]`);
+    const url = input?.value.trim() ?? "";
+    if (!url) return null;
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      throw new Error(`Enter a valid ${platform} URL.`);
+    }
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+      throw new Error(`The ${platform} link must use http or https.`);
+    }
+    return { platform, url: parsed.toString() };
+  }).filter((link): link is SocialLink => link !== null);
+  return {
+    heroEyebrow: value(form, "heroEyebrow"),
+    heroTitle: value(form, "heroTitle"),
+    heroDescription: value(form, "heroDescription"),
+    subtitle: value(form, "heroDescription"),
+    aboutTitle: value(form, "aboutTitle"),
+    aboutText: value(form, "aboutText"),
+    aboutPageTitle: value(form, "aboutPageTitle"),
+    aboutPageText: value(form, "aboutPageText"),
+    skillsHeading: value(form, "skillsHeading"),
+    skills: skillCatalog.map((skill) => skill.name),
+    skillCatalog,
+    skillSections,
+    languages,
+    languagesHeading: value(form, "languagesHeading"),
+    contactCity: value(form, "contactCity"),
+    contactPhone: value(form, "contactPhone"),
+    profilePicture: removePicture ? "" : pictureFile ? await compressImageFile(pictureFile) : String(new FormData(form).get("profilePictureStored") || settings.profilePicture),
+    socialLinks,
+    resumePdf,
+    resumeFilename,
+    resumeLabel: value(form, "resumeLabel"),
+    customSections,
+  };
+}
+
+function value(form: HTMLFormElement, name: string): string {
+  const field = form.elements.namedItem(name);
+  return field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement ? field.value.trim() : "";
+}
+
+async function readPdf(file: File): Promise<string> {
+  if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+    throw new Error("Choose a PDF file for your resume.");
+  }
+  if (file.size > 8 * 1024 * 1024) {
+    throw new Error("Resume PDFs must be 8 MB or smaller.");
+  }
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return `data:application/pdf;base64,${btoa(binary)}`;
+}

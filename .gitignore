@@ -1,0 +1,26 @@
+# Installed dependencies and generated frontend build output.
+frontend/node_modules/
+frontend/dist/
+
+# Local environment variables (keep the example file shareable).
+.env
+.env.*
+!.env.example
+
+# Local portfolio database and SQLite journal files.
+backend/data/
+*.db
+*.db-shm
+*.db-wal
+
+# Local build, test, and coverage output.
+*.test
+backend/coverage.out
+frontend/coverage/
+backend/coverage/
+
+# OS and editor temporary files.
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
