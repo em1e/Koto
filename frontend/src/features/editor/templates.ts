@@ -1,11 +1,11 @@
-import { newId, type Portfolio, type ProjectTemplate, type ProofBlock } from "../../../domain/portfolio";
-import { escapeHtml } from "../../../shared/html";
-import { coverToneClasses, formPlaceholderClasses } from "../../../shared/style-utilities";
-import { refreshProofBlockControls, renderProofBlock } from "../projects/projects";
-import * as buttonStyles from "../../../shared/styles/buttons";
-import * as commonStyles from "../../../shared/styles/common";
-import * as editorStyles from "../../../shared/styles/editor";
-import * as formStyles from "../../../shared/styles/forms";
+import { newId, type Portfolio, type ProjectTemplate, type ProofBlock } from "../../domain/portfolio";
+import { escapeHtml } from "../../shared/html";
+import { coverToneClasses, formPlaceholderClasses } from "../../shared/style-utilities";
+import { refreshProofBlockControls, renderProofBlock } from "./projects";
+import * as buttonStyles from "../../shared/styles/buttons";
+import * as commonStyles from "../../shared/styles/common";
+import * as editorStyles from "../../shared/styles/editor";
+import * as formStyles from "../../shared/styles/forms";
 
 // show saved templates in the editor.
 export function renderProjectTemplates(portfolio: Portfolio): string {

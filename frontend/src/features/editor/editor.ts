@@ -9,13 +9,13 @@ import {
   processProjectImageUploads,
   refreshProofBlockControls,
   renderProjectModal,
-} from "./projects/projects";
+} from "./projects";
 import {
   collectCategory,
   processCategoryImageUploads,
   renderCategories,
   renderCategoryModal,
-} from "./categories/categories";
+} from "./categories";
 import {
   applySettingsValues,
   bindSettingsPreview,
@@ -33,8 +33,8 @@ import {
   collectProjectTemplate,
   renderProjectTemplateModal,
   renderProjectTemplates,
-} from "./templates/templates";
-import { renderProjects } from "./projects/projects";
+} from "./templates";
+import { renderProjects } from "./projects";
 import { collectProfileEntry, renderProfileEntryModal, renderProfileTab } from "./profiles/profile-editor";
 import {
   collectProfileContent,

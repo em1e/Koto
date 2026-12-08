@@ -1,14 +1,14 @@
-import type { Portfolio, Project, ProofBlock } from "../../../domain/portfolio";
-import { newId } from "../../../domain/portfolio";
-import { emptyState, escapeHtml } from "../../../shared/html";
-import { compressImageFile, youtubeEmbedUrl } from "../../../shared/media";
-import { projectDateLabel } from "../../../shared/project-date";
-import { renderSkillPicker } from "../../../shared/skill-picker";
-import { coverToneClasses, formPlaceholderClasses } from "../../../shared/style-utilities";
-import * as buttonStyles from "../../../shared/styles/buttons";
-import * as commonStyles from "../../../shared/styles/common";
-import * as editorStyles from "../../../shared/styles/editor";
-import * as formStyles from "../../../shared/styles/forms";
+import type { Portfolio, Project, ProofBlock } from "../../domain/portfolio";
+import { newId } from "../../domain/portfolio";
+import { emptyState, escapeHtml } from "../../shared/html";
+import { compressImageFile, youtubeEmbedUrl } from "../../shared/media";
+import { projectDateLabel } from "../../shared/project-date";
+import { renderSkillPicker } from "../../shared/skill-picker";
+import { coverToneClasses, formPlaceholderClasses } from "../../shared/style-utilities";
+import * as buttonStyles from "../../shared/styles/buttons";
+import * as commonStyles from "../../shared/styles/common";
+import * as editorStyles from "../../shared/styles/editor";
+import * as formStyles from "../../shared/styles/forms";
 
 // show searchable project cards
 export function renderProjects(portfolio: Portfolio, query: string): string {

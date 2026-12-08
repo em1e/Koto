@@ -1,13 +1,13 @@
-import type { Category, Portfolio, Project, ProofBlock } from "../../../domain/portfolio";
-import { newId } from "../../../domain/portfolio";
-import { emptyState, escapeHtml, projectTagsForCategory } from "../../../shared/html";
-import { compressImageFile, youtubeEmbedUrl } from "../../../shared/media";
-import { formPlaceholderClasses } from "../../../shared/style-utilities";
-import { renderSkillPicker } from "../../../shared/skill-picker";
-import * as buttonStyles from "../../../shared/styles/buttons";
-import * as commonStyles from "../../../shared/styles/common";
-import * as editorStyles from "../../../shared/styles/editor";
-import * as formStyles from "../../../shared/styles/forms";
+import type { Category, Portfolio, Project, ProofBlock } from "../../domain/portfolio";
+import { newId } from "../../domain/portfolio";
+import { emptyState, escapeHtml, projectTagsForCategory } from "../../shared/html";
+import { compressImageFile, youtubeEmbedUrl } from "../../shared/media";
+import { formPlaceholderClasses } from "../../shared/style-utilities";
+import { renderSkillPicker } from "../../shared/skill-picker";
+import * as buttonStyles from "../../shared/styles/buttons";
+import * as commonStyles from "../../shared/styles/common";
+import * as editorStyles from "../../shared/styles/editor";
+import * as formStyles from "../../shared/styles/forms";
 
 // show categoriss with their related projects
 export function renderCategories(portfolio: Portfolio, expandedCategoryIds: ReadonlySet<string> = new Set()): string {
