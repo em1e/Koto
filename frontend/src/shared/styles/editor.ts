@@ -111,7 +111,6 @@ export const portfolioNameClasses = [
 export const saveStateClasses = [
   "[display:flex] [align-items:center] [gap:7px] [color:#8d8a82] [font-size:11px]",
   "[white-space:nowrap] [&_i]:[width:7px] [&_i]:[height:7px] [&_i]:[display:inline-block]",
-  "[&_i]:[background:#7eaa86] [&_i]:[border-radius:50%] [&.save-error]:[color:#aa514a]",
   "[&.save-error_i]:[background:#c7655b] max-[520px]:[max-width:85px]",
   "max-[520px]:[overflow:hidden] max-[520px]:[font-size:9px]",
 ].join(" ");

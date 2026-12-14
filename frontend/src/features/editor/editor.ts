@@ -102,7 +102,7 @@ export function startEditor(
       ? "Saving changes"
       : saveState === "error"
         ? "Could not save"
-        : "All changes saved";
+        : "";
     const tabButtons = tabs.map(([key, label, count]) => `
       <button class="tab ${activeTab === key ? "active" : ""} ${editorStyles.tabClasses}" data-tab="${key}" ${activeTab === key ? 'aria-current="page"' : ""}>
         ${label}
@@ -125,7 +125,7 @@ export function startEditor(
             <span class="save-state ${saveState === "error" ? "save-error" : ""} ${editorStyles.saveStateClasses}">
               <i></i>${saveStatus}
             </span>
-            <a class="${buttonStyles.previewButtonClasses}" href="/${encodeURIComponent(slug)}" target="_blank" rel="noreferrer">Preview <span>↗</span></a>
+            <a class="${buttonStyles.previewButtonClasses}" href="/${encodeURIComponent(slug)}" target="_blank" rel="noreferrer">Preview</a>
             <button type="button" class="${buttonStyles.logoutButtonClasses}" data-action="logout">Log out</button>
           </div>
         </header>
