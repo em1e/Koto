@@ -237,7 +237,7 @@ function renderLookAndFeel(settings: Settings, templates: Portfolio["appearanceT
     <label class="range-label [grid-template-columns:1fr_auto] [align-items:center] [&_input]:[grid-column:1_/_-1] [&_input]:[width:100%] [&_input]:[accent-color:var(--accent)]">
       Default project popup cover height
       <span class="popup-cover-height-value">${settings.projectPopupCoverHeight}px</span>
-      <input name="projectPopupCoverHeight" type="range" min="120" max="700" step="20" value="${settings.projectPopupCoverHeight}" />
+      <input name="projectPopupCoverHeight" type="range" min="50" max="300" step="10" value="${settings.projectPopupCoverHeight}" />
     </label>
     <label class="range-label [grid-template-columns:1fr_auto] [align-items:center] [&_input]:[grid-column:1_/_-1] [&_input]:[width:100%] [&_input]:[accent-color:var(--accent)]">Background overlay <output>${settings.backgroundOverlay}%</output><input name="backgroundOverlay" type="range" min="0" max="80" step="5" value="${settings.backgroundOverlay}" /></label>
     <label class="range-label [grid-template-columns:1fr_auto] [align-items:center] [&_input]:[grid-column:1_/_-1] [&_input]:[width:100%] [&_input]:[accent-color:var(--accent)]">Background image blur <output>${settings.backgroundBlur}px</output><input name="backgroundBlur" type="range" min="0" max="16" step="1" value="${settings.backgroundBlur}" /></label>
@@ -249,6 +249,10 @@ function renderLookAndFeel(settings: Settings, templates: Portfolio["appearanceT
     </label>
     <label>Border style<select name="border">${renderSelectOptions(["solid", "dotted", "dashed", "double", "none"], settings.border)}</select></label>
     <label>Navigation placement<select name="nav">${renderSelectOptions(["top", "left", "right", "bottom"], settings.nav)}</select></label>
+    ${renderToggle("navHoverBackground", "Show a background when hovering over navigation links", settings.navHoverBackground)}
+    <div class="conditional-settings [&[hidden]]:[display:none] [display:grid] [gap:13px]" data-visible-when="navHoverBackground">
+      <label>Navigation hover background<input name="navHoverColor" type="color" value="${escapeHtml(settings.navHoverColor)}" /></label>
+    </div>
     ${renderToggle("useSectionAlignmentOverrides", "Override alignment for individual sections", settings.useSectionAlignmentOverrides)}
     <div class="conditional-settings [&[hidden]]:[display:none] [display:grid] [gap:10px] [padding:10px] [border-top:1px_solid_var(--line)]" data-visible-when="useSectionAlignmentOverrides">
       ${renderAlignmentControl("aboutHeadingAlignment", "About heading", settings.aboutHeadingAlignment)}
@@ -566,6 +570,11 @@ function renderProjectSettings(portfolio: Portfolio): string {
       ${renderToggle("showProjectDates", "Show project dates", settings.showProjectDates)}
       ${renderToggle("showProjectTags", "Show project tags", settings.showProjectTags)}
       ${renderToggle("showProjectBanners", "Show project banner images", settings.showProjectBanners)}
+      ${renderToggle("showProjectLinksOnHomepage", "Show project link buttons on the homepage", settings.showProjectLinksOnHomepage)}
+      ${renderToggle("showProjectVideoOnHover", "Play a project's YouTube preview on hover", settings.showProjectVideoOnHover)}
+      ${renderToggle("projectHoverLift", "Lift project cards slightly on hover", settings.projectHoverLift)}
+      ${renderToggle("projectHoverTint", "Add a tint to project covers on hover", settings.projectHoverTint)}
+      ${renderToggle("showProjectReadButton", "Show the “Read project” button on hover", settings.showProjectReadButton)}
       <details class="[display:grid] [gap:14px] [padding:12px] [border:1px_solid_var(--line)] [border-radius:8px] [background:#fff]">
         <summary class="[cursor:pointer] [font-size:11px] [font-weight:600]">Featured project layout</summary>
         ${renderVisualRadioPicker("featuredProjectLayout", "Featured project layout", [
@@ -576,7 +585,7 @@ function renderProjectSettings(portfolio: Portfolio): string {
         <label>Text alignment<select name="featuredProjectTextAlignment">${renderSelectOptions(["left", "center", "right"], settings.featuredProjectTextAlignment)}</select></label>
       </details>
       <label>Projects per row<select name="projectColumns">${projectColumns}</select></label>
-      ${renderToggle("showProjectHover", "Show project description on hover", settings.showProjectHover)}
+      ${renderToggle("showProjectHover", "Show project details in a hover panel", settings.showProjectHover)}
     </div>
   `);
 }
@@ -933,6 +942,8 @@ export function collectSettings(form: HTMLFormElement, settings: Settings): Sett
     showHomeCategoryTags: data.get("showHomeCategoryTags") === "on",
     showProjects: data.get("showProjects") === "on",
     showProjectBanners: data.get("showProjectBanners") === "on",
+    showProjectLinksOnHomepage: data.get("showProjectLinksOnHomepage") === "on",
+    showProjectVideoOnHover: data.get("showProjectVideoOnHover") === "on",
     homeProjectDisplay: String(data.get("homeProjectDisplay") || settings.homeProjectDisplay) as Settings["homeProjectDisplay"],
     homeFeaturedProjectIds,
     featuredProjectLayout: String(data.get("featuredProjectLayout") || settings.featuredProjectLayout) as Settings["featuredProjectLayout"],
@@ -991,6 +1002,9 @@ export function collectSettings(form: HTMLFormElement, settings: Settings): Sett
     sectionSpacing: Number(data.get("sectionSpacing") || settings.sectionSpacing),
     projectColumns: Number(data.get("projectColumns") || settings.projectColumns) as Settings["projectColumns"],
     showProjectHover: data.get("showProjectHover") === "on",
+    projectHoverLift: data.get("projectHoverLift") === "on",
+    projectHoverTint: data.get("projectHoverTint") === "on",
+    showProjectReadButton: data.get("showProjectReadButton") === "on",
     sectionBackgroundMode: String(data.get("sectionBackgroundMode") || settings.sectionBackgroundMode) as Settings["sectionBackgroundMode"],
     showSectionContainers: data.get("sectionBackgroundMode") !== "none",
     sectionContainerOpacity: Number(data.get("sectionContainerOpacity") ?? settings.sectionContainerOpacity),
@@ -1011,6 +1025,8 @@ export function collectSettings(form: HTMLFormElement, settings: Settings): Sett
     radius: Number(data.get("radius") || settings.radius),
     border: String(data.get("border") || settings.border) as Settings["border"],
     nav: String(data.get("nav") || settings.nav) as Settings["nav"],
+    navHoverBackground: data.get("navHoverBackground") === "on",
+    navHoverColor: String(data.get("navHoverColor") || settings.navHoverColor),
   };
 }
 

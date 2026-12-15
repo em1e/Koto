@@ -113,6 +113,7 @@ export function renderProjectTemplateModal(existing?: ProjectTemplate): string {
               <button type="button" data-template-add-block="paragraph">+ Text</button>
               <button type="button" data-template-add-block="image">+ Image</button>
               <button type="button" data-template-add-block="youtube">+ YouTube</button>
+              <button type="button" data-template-add-block="button">+ Link button</button>
             </div>
           </div>
           <div class="proof-block-list template-proof-blocks">${proofBlocks}</div>
@@ -128,7 +129,9 @@ export function renderProjectTemplateModal(existing?: ProjectTemplate): string {
 
 // render a single block in the template editor.
 function renderTemplateBlock(block: ProofBlock): string {
-  const field = block.type === "paragraph"
+  const field = block.type === "button"
+    ? `<label>Button label<input name="templateBlockValue" value="${escapeHtml(block.value)}" placeholder="Live demo" /><input name="templateBlockUrl" type="url" value="${escapeHtml(block.url ?? "")}" placeholder="https://example.com" /></label>`
+    : block.type === "paragraph"
     ? `<textarea name="templateBlockValue" rows="2" placeholder="Starting text, if useful">${escapeHtml(block.value)}</textarea>`
     : block.type === "image"
       ? `
@@ -169,6 +172,7 @@ export function collectProjectTemplate(form: HTMLFormElement, existing?: Project
   const proof = [...types].map((input, index) => ({
     type: input.value as ProofBlock["type"],
     value: values[index]?.value.trim() ?? "",
+    ...(input.value === "button" ? { url: input.closest<HTMLElement>(".proof-block")?.querySelector<HTMLInputElement>('[name="templateBlockUrl"]')?.value.trim() ?? "" } : {}),
   }));
   return {
     id: existing?.id ?? form.dataset.id ?? newId(),

@@ -1,9 +1,10 @@
 import type { Category, Portfolio, Project, ProofBlock } from "../../../domain/portfolio";
 import { escapeHtml, isCategoryPubliclyVisible } from "../../../shared/html";
-import { youtubeEmbedUrl } from "../../../shared/media";
+import { youtubeEmbedUrl, youtubePlayerUrl } from "../../../shared/media";
 import { projectDateLabel } from "../../../shared/project-date";
 import { coverToneClasses, formPlaceholderClasses } from "../../../shared/style-utilities";
 import * as commonStyles from "../../../shared/styles/common";
+import * as buttonStyles from "../../../shared/styles/buttons";
 import * as formStyles from "../../../shared/styles/forms";
 import * as publicStyles from "../../../shared/styles/public";
 
@@ -18,6 +19,7 @@ export function renderFeaturedProject(
     cover?: boolean;
     description?: boolean;
     story?: boolean;
+    showProjectLinks?: boolean;
     layout?: Portfolio["settings"]["featuredProjectLayout"];
     alignment?: Portfolio["settings"]["featuredProjectTextAlignment"];
   } = {},
@@ -43,9 +45,10 @@ export function renderFeaturedProject(
     `
     : "";
   const proof = showStory
-    ? project.proof.map(renderProof).join("")
+    ? project.proof.map((block) => renderProof(block, details.showProjectLinks === undefined)).join("")
       || `<p class="proof-placeholder [.proof-content_&]:[font-style:italic]">More about this project coming soon.</p>`
     : "";
+  const projectLinks = details.showProjectLinks ? renderProjectLinks(project) : "";
 
   return `
     <article class="${publicStyles.featuredProjectClasses} featured-layout-${details.layout ?? "stacked"} featured-text-${details.alignment ?? "center"}">
@@ -57,13 +60,14 @@ export function renderFeaturedProject(
         ${showDescription && project.description ? `<p class="featured-description [color:var(--muted)] [font-size:11px] [line-height:1.75]">${escapeHtml(project.description)}</p>` : ""}
         ${tags}
         ${showStory ? `<div class="${publicStyles.proofContentClasses}">${proof}</div>` : ""}
+        ${projectLinks}
       </div>
     </article>
   `;
 }
 
 // render a project card for the gallery
-export function renderGalleryCard(project: Project, portfolio: Portfolio, index: number): string {
+export function renderGalleryCard(project: Project, portfolio: Portfolio, index: number, homepage = false): string {
   const categories = project.categoryIds
     .map((id) => portfolio.categories.find((item) => item.id === id))
     .filter((category): category is Category =>
@@ -75,8 +79,18 @@ export function renderGalleryCard(project: Project, portfolio: Portfolio, index:
   const coverStyle = portfolio.settings.showProjectBanners && image
     ? `style="background-image:url('${escapeHtml(image)}');background-position:${project.coverPositionX}% ${project.coverPositionY}%"`
     : "";
+  const video = portfolio.settings.showProjectVideoOnHover
+    ? project.proof.find((block) => block.type === "youtube" && youtubeEmbedUrl(block.value))
+    : undefined;
+  const videoUrl = video ? autoplayYouTubeUrl(video.value) : "";
   const hoverDescription = portfolio.settings.showProjectHover
     ? `<span class="${publicStyles.projectHoverDescriptionClasses}">${escapeHtml(project.description)}</span>`
+    : "";
+  const hoverTint = portfolio.settings.projectHoverTint
+    ? `<span class="project-card-tint" aria-hidden="true"></span>`
+    : "";
+  const readButton = portfolio.settings.showProjectReadButton
+    ? `<small>Read project ↗</small>`
     : "";
   const description = !portfolio.settings.showProjectHover
     ? `<span>${escapeHtml(project.description)}</span>`
@@ -98,19 +112,44 @@ export function renderGalleryCard(project: Project, portfolio: Portfolio, index:
     : "";
 
   return `
-    <button class="${publicStyles.publicGalleryCardClasses}" data-action="read-project" data-id="${escapeHtml(project.id)}">
-      <span class="public-gallery-cover ${coverToneClasses(index)} ${publicStyles.publicGalleryCoverClasses}" ${coverStyle}>
-        <small>Read project ↗</small>
-        ${hoverDescription}
-      </span>
-      <span class="${publicStyles.publicGalleryCopyClasses}">
-        <span class="${commonStyles.projectMetaClasses}">${escapeHtml(categories.join(" · ") || "PROJECT")}${date}</span>
-        <b>${escapeHtml(project.title)}</b>
-        ${description}
-        ${tags}
-      </span>
-    </button>
+    <article class="${publicStyles.publicGalleryCardClasses} ${portfolio.settings.projectHoverLift ? "project-hover-lift" : "project-hover-still"}" data-project-card ${videoUrl ? `data-hover-video="${escapeHtml(videoUrl)}"` : ""}>
+      <button class="project-card-open [display:flex] [flex-direction:column] [align-items:stretch] [width:100%] [padding:0] [border:0] [background:transparent] [color:inherit] [text-align:left] [cursor:pointer]" data-action="read-project" data-id="${escapeHtml(project.id)}">
+        <span class="public-gallery-cover ${coverToneClasses(index)} ${publicStyles.publicGalleryCoverClasses}" ${coverStyle}>
+          ${hoverTint}
+          ${readButton}
+          ${hoverDescription}
+        </span>
+        <span class="${publicStyles.publicGalleryCopyClasses}">
+          <span class="${commonStyles.projectMetaClasses}">${escapeHtml(categories.join(" · ") || "PROJECT")}${date}</span>
+          <b>${escapeHtml(project.title)}</b>
+          ${description}
+          ${tags}
+        </span>
+      </button>
+      ${homepage && portfolio.settings.showProjectLinksOnHomepage ? renderProjectLinks(project) : ""}
+    </article>
   `;
+}
+
+function renderProjectLinks(project: Project): string {
+  const links = project.proof.filter((block) => block.type === "button" && block.value && isWebUrl(block.url ?? ""));
+  if (!links.length) return "";
+  return `<div class="project-link-buttons [display:flex] [flex-wrap:wrap] [gap:7px] [padding:0_14px_14px]">${links.map((block) => `
+    <a class="${buttonStyles.outlineButtonClasses} [font-size:9px]" href="${escapeHtml(block.url!)}" target="_blank" rel="noopener noreferrer">${escapeHtml(block.value)} ↗</a>
+  `).join("")}</div>`;
+}
+
+function isWebUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+function autoplayYouTubeUrl(value: string): string {
+  return youtubePlayerUrl(value, { autoplay: true, mute: true, controls: false, loop: true }) ?? "";
 }
 
 // build the expanded project story dialog.
@@ -124,7 +163,9 @@ function renderProjectModal(project: Project, portfolio: Portfolio): string {
   const projectDate = portfolio.settings.showProjectDates
     ? projectDateLabel(project, portfolio.settings.projectDateFormat) || "A PROJECT"
     : "A PROJECT";
-  const proof = project.proof.map(renderProof).join("")
+  const proof = project.proof.map((block) =>
+    renderProof(block, true, { autoplay: true, mute: true, controls: false }),
+  ).join("")
     || "<p>A story still being written.</p>";
 
   return `
@@ -144,7 +185,15 @@ function renderProjectModal(project: Project, portfolio: Portfolio): string {
 }
 
 // render one text, image, heading, or video block.
-function renderProof(block: ProofBlock): string {
+function renderProof(
+  block: ProofBlock,
+  showButton = true,
+  playerOptions?: { autoplay?: boolean; mute?: boolean; controls?: boolean; loop?: boolean },
+): string {
+  if (block.type === "button") {
+    if (!showButton || !block.value || !isWebUrl(block.url ?? "")) return "";
+    return `<p><a class="${buttonStyles.outlineButtonClasses}" href="${escapeHtml(block.url!)}" target="_blank" rel="noopener noreferrer">${escapeHtml(block.value)} ↗</a></p>`;
+  }
   if (block.type === "heading") {
     return `<h3>${escapeHtml(block.value)}</h3>`;
   }
@@ -164,18 +213,47 @@ function renderProof(block: ProofBlock): string {
     `;
   }
 
-  const url = youtubeEmbedUrl(block.value);
+  const url = playerOptions
+    ? youtubePlayerUrl(block.value, playerOptions)
+    : youtubeEmbedUrl(block.value);
   if (!url) {
     return `<p class="invalid-media [color:#aa514a] [font-size:10px]">This video link could not be displayed.</p>`;
   }
+  const permissions = playerOptions?.controls === false
+    ? "autoplay; encrypted-media"
+    : "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share";
+  const fullscreen = playerOptions?.controls === false ? "" : "allowfullscreen";
 
   return `
-    <iframe class="youtube-embed [width:100%] [aspect-ratio:16_/_9] [display:block] [border:0] [border-radius:8px] [background:#e9e5e0]" src="${url}" title="Project video" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
+    <iframe class="youtube-embed [width:100%] [aspect-ratio:16_/_9] [display:block] [border:0] [border-radius:8px] [background:#e9e5e0]" src="${url}" title="Project video" loading="${playerOptions?.autoplay ? "eager" : "lazy"}" allow="${permissions}" referrerpolicy="strict-origin-when-cross-origin" ${fullscreen}></iframe>
   `;
 }
 
 // open and close project dialogs from gallery clicks
 export function bindPublicProjects(app: HTMLElement, getPortfolio: () => Portfolio): void {
+  app.addEventListener("pointerover", (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement)) return;
+    const card = target.closest<HTMLElement>("[data-project-card][data-hover-video]");
+    if (!card || (event.relatedTarget instanceof Node && card.contains(event.relatedTarget))) return;
+    const cover = card.querySelector<HTMLElement>(".public-gallery-cover");
+    const src = card.dataset.hoverVideo;
+    if (!cover || !src || cover.querySelector("iframe")) return;
+    const frame = document.createElement("iframe");
+    frame.className = "project-hover-video";
+    frame.src = src;
+    frame.title = "Project video preview";
+    frame.allow = "autoplay; encrypted-media";
+    frame.setAttribute("aria-hidden", "true");
+    cover.prepend(frame);
+  });
+  app.addEventListener("pointerout", (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLElement)) return;
+    const card = target.closest<HTMLElement>("[data-project-card][data-hover-video]");
+    if (!card || (event.relatedTarget instanceof Node && card.contains(event.relatedTarget))) return;
+    card.querySelector(".project-hover-video")?.remove();
+  });
   app.addEventListener("click", (event) => {
     const target = event.target;
     if (!(target instanceof HTMLElement)) return;

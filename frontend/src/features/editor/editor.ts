@@ -157,16 +157,55 @@ export function startEditor(
   }
 
   // queue a portfolio save and update the status
-  function persist(): void {
+  function updateSaveStatus(): void {
+    const status = app.querySelector<HTMLElement>(".save-state");
+    if (!status) return;
+    status.classList.toggle("save-error", saveState === "error");
+    status.replaceChildren(
+      document.createElement("i"),
+      document.createTextNode(saveState === "saving" ? "Saving changes" : saveState === "error" ? "Could not save" : ""),
+    );
+  }
+
+  function renderActiveContent(): void {
+    const content = app.querySelector<HTMLElement>(".editor-content");
+    if (!content) return;
+    const scrollTop = content.scrollTop;
+    content.innerHTML = renderTab();
+    content.scrollTop = scrollTop;
+    bindRenderedInputs();
+  }
+
+  function updateEditorHeader(): void {
+    const title = app.querySelector<HTMLElement>(".portfolio-name b");
+    if (title) title.textContent = portfolio.settings.title;
+    const portfolioUrl = `/${encodeURIComponent(slug)}`;
+    const brandLink = app.querySelector<HTMLAnchorElement>(".editor-header > a");
+    const previewLink = app.querySelector<HTMLAnchorElement>('.editor-header a[target="_blank"]');
+    if (brandLink) brandLink.href = portfolioUrl;
+    if (previewLink) previewLink.href = portfolioUrl;
+    const avatar = app.querySelector<HTMLElement>(".portfolio-avatar");
+    if (!avatar) return;
+    if (portfolio.settings.showProfilePicture && portfolio.settings.profilePicture) {
+      avatar.style.backgroundImage = `url("${portfolio.settings.profilePicture}")`;
+      avatar.textContent = "";
+    } else {
+      avatar.style.backgroundImage = "";
+      avatar.textContent = portfolio.settings.title.slice(0, 1) || "K";
+    }
+  }
+
+  function persist(refreshContent = false): void {
     saveState = "saving";
-    render();
+    updateSaveStatus();
+    if (refreshContent) renderActiveContent();
     const version = ++saveVersion;
     const snapshot = structuredClone(portfolio);
     saveQueue = saveQueue.then(async () => {
       await savePortfolio(snapshot);
       if (version === saveVersion) {
         saveState = "saved";
-        render();
+        updateSaveStatus();
       }
     }).catch((error: unknown) => {
       if (version !== saveVersion) return;
@@ -176,7 +215,7 @@ export function startEditor(
         return;
       }
       saveState = "error";
-      render();
+      updateSaveStatus();
       notify(error instanceof Error ? error.message : "The portfolio could not be saved.");
     });
   }
@@ -355,14 +394,14 @@ export function startEditor(
       else if (tab === "education") portfolio.settings.education = portfolio.settings.education.filter((item) => item.id !== id);
       else if (tab === "hobbies") portfolio.settings.hobbies = portfolio.settings.hobbies.filter((item) => item.id !== id);
       else portfolio.settings.certifications = portfolio.settings.certifications.filter((item) => item.id !== id);
-      persist();
+      persist(true);
     } else if (action === "toggle-home-featured") {
       const id = button.dataset.id;
       if (!id) return;
       const featuredIds = portfolio.settings.homeFeaturedProjectIds.filter((featuredId) => featuredId !== id);
       if (featuredIds.length === portfolio.settings.homeFeaturedProjectIds.length) featuredIds.push(id);
       portfolio.settings.homeFeaturedProjectIds = featuredIds;
-      persist();
+      persist(true);
     } else if (action === "toggle-category-featured") {
       const category = portfolio.categories.find((item) => item.id === button.dataset.categoryId);
       const id = button.dataset.id;
@@ -371,7 +410,7 @@ export function startEditor(
       if (featuredIds.has(id)) featuredIds.delete(id);
       else featuredIds.add(id);
       category.featuredProjectIds = [...featuredIds];
-      persist();
+      persist(true);
     } else if (action === "new-project") {
       app.querySelector<HTMLDivElement>("#modal-root")!.innerHTML = renderProjectModal(portfolio);
       bindProofBlockRemoval(app.querySelector("#modal-root")!);
@@ -437,6 +476,15 @@ export function startEditor(
           notify(error instanceof Error ? error.message : "Could not log out.");
         });
     } else if (action === "close-modal") {
+      const cancel = button instanceof HTMLButtonElement && button.textContent?.trim() === "Cancel";
+      const modalForm = app.querySelector<HTMLFormElement>(
+        '#modal-root form[data-form="project"], #modal-root form[data-form="category"], #modal-root form[data-form="profile-entry"]',
+      );
+      if (!cancel && modalForm) {
+        if (!modalForm.reportValidity()) return;
+        modalForm.requestSubmit();
+        return;
+      }
       closeModal();
     } else if (action === "delete-project") {
       const project = portfolio.projects.find((item) => item.id === button.dataset.id);
@@ -447,7 +495,7 @@ export function startEditor(
         category.featuredProjectIds = (category.featuredProjectIds ?? [])
           .filter((id) => id !== button.dataset.id);
       });
-      persist();
+      persist(true);
     } else if (action === "toggle-project-menu") {
       const menu = button.parentElement?.querySelector<HTMLElement>(".project-actions-menu");
       const open = menu?.hidden ?? true;
@@ -492,7 +540,7 @@ export function startEditor(
           tags: [...project.tags],
           proof: project.proof.map((block) => ({ ...block })),
         });
-        persist();
+        persist(true);
       }
     } else if (action === "delete-category") {
       const category = portfolio.categories.find((item) => item.id === button.dataset.id);
@@ -513,11 +561,11 @@ export function startEditor(
         category.featuredProjectIds = (category.featuredProjectIds ?? [])
           .filter((id) => portfolio.projects.some((project) => project.id === id));
       });
-      persist();
+      persist(true);
     } else if (action === "apply-template") {
       addStarter(portfolio, button.dataset.template!);
       activeTab = "projects";
-      persist();
+      persist(true);
     } else if (action === "new-project-template") {
       app.querySelector<HTMLDivElement>("#modal-root")!.innerHTML = renderProjectTemplateModal();
     } else if (action === "edit-project-template") {
@@ -527,7 +575,7 @@ export function startEditor(
       const template = portfolio.projectTemplates.find((item) => item.id === button.dataset.id);
       if (!template || !window.confirm(`Remove the "${template.name}" template?`)) return;
       portfolio.projectTemplates = portfolio.projectTemplates.filter((item) => item.id !== button.dataset.id);
-      persist();
+      persist(true);
     } else if (action === "use-project-template") {
       const modal = app.querySelector<HTMLDivElement>("#modal-root");
       const templateId = modal?.querySelector<HTMLSelectElement>('[name="projectTemplate"]')?.value;
@@ -820,7 +868,9 @@ export function startEditor(
       else portfolio.projectTemplates.push(template);
     }
     closeModal();
-    persist();
+    const refreshContent = form.dataset.form !== "settings" && form.dataset.form !== "profile";
+    if (form.dataset.form === "settings" || form.dataset.form === "profile") updateEditorHeader();
+    persist(refreshContent);
   }
 
   // reconnect input handlers after the editor rerenders
@@ -835,7 +885,10 @@ export function startEditor(
       next?.setSelectionRange(position, position);
     });
     const form = app.querySelector<HTMLFormElement>('[data-form="settings"]');
-    if (form) bindSettingsPreview(form, portfolio);
+    if (form) {
+      syncConditionalSettings(form);
+      bindSettingsPreview(form, portfolio);
+    }
   }
 
   app.addEventListener("click", (event) => {

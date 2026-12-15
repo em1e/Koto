@@ -1,6 +1,8 @@
 export type ProofBlock = {
-  type: "paragraph" | "heading" | "image" | "youtube";
+  type: "paragraph" | "heading" | "image" | "youtube" | "button";
   value: string;
+  label?: string;
+  url?: string;
   imageFit?: "cover" | "contain";
   imageHeight?: number;
   imagePositionX?: number;
@@ -323,6 +325,11 @@ export type Settings = {
   sectionSpacing: number;
   projectColumns: 1 | 2 | 3 | 4 | 5;
   showProjectHover: boolean;
+  projectHoverLift: boolean;
+  projectHoverTint: boolean;
+  showProjectReadButton: boolean;
+  showProjectLinksOnHomepage: boolean;
+  showProjectVideoOnHover: boolean;
   showSectionContainers: boolean;
   sectionBackgroundMode: "text" | "sections" | "everything" | "none";
   sectionContainerOpacity: number;
@@ -340,6 +347,8 @@ export type Settings = {
   radius: number;
   border: "solid" | "dotted" | "dashed" | "double" | "none";
   nav: "top" | "left" | "right" | "bottom";
+  navHoverBackground: boolean;
+  navHoverColor: string;
 };
 
 export type Portfolio = {
@@ -537,11 +546,16 @@ export const starterSettings: Settings = {
   sectionSpacing: 56,
   projectColumns: 3,
   showProjectHover: false,
+  projectHoverLift: true,
+  projectHoverTint: false,
+  showProjectReadButton: true,
+  showProjectLinksOnHomepage: false,
+  showProjectVideoOnHover: false,
   showSectionContainers: true,
   sectionBackgroundMode: "sections",
   sectionContainerOpacity: 88,
   projectPopupOpacity: 96,
-  projectPopupCoverHeight: 320,
+  projectPopupCoverHeight: 300,
   background: "#f8f6f3",
   backgroundImage: "",
   backgroundImagePositionX: 50,
@@ -554,6 +568,8 @@ export const starterSettings: Settings = {
   radius: 18,
   border: "solid",
   nav: "top",
+  navHoverBackground: false,
+  navHoverColor: "#f0ece7",
 };
 
 // make a unique id for saved portfolio items
@@ -814,12 +830,19 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
   settings.sectionSpacing ??= 56;
   settings.projectColumns ??= 3;
   settings.showProjectHover ??= false;
+  settings.projectHoverLift ??= settings.cardHoverEffect === "lift";
+  settings.projectHoverTint ??= false;
+  settings.showProjectReadButton ??= true;
+  settings.showProjectLinksOnHomepage ??= false;
+  settings.showProjectVideoOnHover ??= false;
   settings.sectionBackgroundMode = storedSettings.sectionBackgroundMode
     ?? (storedSettings.showSectionContainers === false ? "none" : "sections");
   settings.showSectionContainers = settings.sectionBackgroundMode !== "none";
   settings.sectionContainerOpacity ??= 88;
   settings.projectPopupOpacity ??= 96;
-  settings.projectPopupCoverHeight ??= 320;
+  settings.projectPopupCoverHeight = Math.min(300, Math.max(50, settings.projectPopupCoverHeight ?? 300));
+  settings.navHoverBackground ??= false;
+  settings.navHoverColor ??= "#f0ece7";
   settings.backgroundImagePositionX ??= 50;
   settings.backgroundImagePositionY ??= 50;
   return {
@@ -841,6 +864,9 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
     })),
     projects: portfolio.projects.map((project) => ({
       ...project,
+      popupCoverHeight: project.popupCoverHeight === undefined
+        ? undefined
+        : Math.min(300, Math.max(50, project.popupCoverHeight)),
       startDate: project.startDate ?? "",
       endDate: project.endDate ?? "",
       skillIds: project.skillIds ?? [],

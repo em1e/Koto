@@ -10,6 +10,7 @@ export function renderPublicNav(portfolio: Portfolio, slug: string): string {
     !category.parentId && isCategoryPubliclyVisible(category, portfolio.categories),
   );
   const settings = portfolio.settings;
+  const navHoverColor = /^#[\da-f]{6}$/i.test(settings.navHoverColor) ? settings.navHoverColor : "#f0ece7";
   const children = settings.showSubcategoriesInNav
     ? portfolio.categories.filter((category) =>
       category.parentId && isCategoryPubliclyVisible(category, portfolio.categories),
@@ -44,7 +45,7 @@ export function renderPublicNav(portfolio: Portfolio, slug: string): string {
   `).join("");
 
   return `
-    <header class="${publicStyles.publicHeaderClasses}">
+    <header class="${publicStyles.publicHeaderClasses} ${settings.navHoverBackground ? "nav-hover-background" : ""}" style="--nav-hover-bg:${navHoverColor}">
       <a class="${publicStyles.publicBrandClasses}" href="${homeUrl}">${escapeHtml(settings.title)}</a>
       <nav aria-label="Portfolio navigation">
         <a href="${homeUrl}">Home</a>

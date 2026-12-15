@@ -88,8 +88,13 @@ async function openPublicPortfolio(username: string, categoryPath: string[]): Pr
 
 // resolve the current route and start the right view
 async function bootstrap(): Promise<void> {
+  app.innerHTML = `
+    <main class="app-loading [min-height:100dvh] [display:grid] [place-content:center] [justify-items:center] [gap:12px] [background:#f5f4f1] [color:#817d75]">
+      <span class="app-loading-mark" aria-hidden="true"></span>
+      <p class="[margin:0] [font-size:11px]">Loading portfolio…</p>
+    </main>
+  `;
   try {
-    const session = await getSession();
     const parts = location.pathname.split("/").filter(Boolean).map((part) => {
       try {
         return decodeURIComponent(part);
@@ -97,6 +102,16 @@ async function bootstrap(): Promise<void> {
         return part;
       }
     });
+    if (parts.length && parts[0] !== "login" && parts[0] !== "edit") {
+      const route = parsePublicRoute(location.pathname);
+      if (!route) {
+        renderMessage("Page not found.", "That portfolio page does not exist.");
+        return;
+      }
+      await openPublicPortfolio(route.slug, route.categoryPath);
+      return;
+    }
+    const session = await getSession();
     if (parts[0] === "login") {
       if (session.authenticated && session.user) {
         location.replace(`/edit/${encodeURIComponent(session.user.username)}`);
@@ -123,12 +138,6 @@ async function bootstrap(): Promise<void> {
         : "/login");
       return;
     }
-    const route = parsePublicRoute(location.pathname);
-    if (!route) {
-      renderMessage("Page not found.", "That portfolio page does not exist.");
-      return;
-    }
-    await openPublicPortfolio(route.slug, route.categoryPath);
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
       renderMessage("Portfolio not found.", "This portfolio has not been published yet.");

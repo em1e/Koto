@@ -43,6 +43,12 @@ export function renderCategoryPage(portfolio: Portfolio, slug: string, category:
       .filter((name): name is string => Boolean(name)),
   ].filter((tag, index, all) => all.indexOf(tag) === index);
   const bannerImage = category.banner || category.media?.find((item) => item.type === "image")?.value;
+  const parentCategory = category.parentId
+    ? portfolio.categories.find((item) => item.id === category.parentId)
+    : undefined;
+  const backHref = parentCategory
+    ? `/${encodeURIComponent(slug)}/${categoryPath(parentCategory.id, portfolio.categories)}`
+    : `/${encodeURIComponent(slug)}`;
   const banner = portfolio.settings.showCategoryBanners && bannerImage
     ? `
       <div class="${publicStyles.categoryBannerClasses}" style="background-image:url('${escapeHtml(bannerImage)}');background-position:${category.bannerPositionX}% ${category.bannerPositionY}%"></div>
@@ -131,7 +137,7 @@ export function renderCategoryPage(portfolio: Portfolio, slug: string, category:
       ${renderPublicNav(portfolio, slug)}
       <main class="${publicStyles.publicMainClasses}">
         ${banner}
-        <a class="public-back-link [display:inline-block] [color:var(--muted)] [font-size:10px] [text-decoration:none] [&:hover]:[color:var(--accent)]" href="/${encodeURIComponent(slug)}">← All work</a>
+        <a class="public-back-link [display:inline-block] [color:var(--muted)] [font-size:10px] [text-decoration:none] [&:hover]:[color:var(--accent)]" href="${backHref}">← Back</a>
         <section class="${publicStyles.categoryHeroClasses}">
           <h1>${escapeHtml(category.name)}</h1>
           ${category.summary ? `<p class="[margin:0_0_8px] [font-weight:600]">${escapeHtml(category.summary)}</p>` : ""}

@@ -42,11 +42,15 @@ export function renderPortfolioHome(portfolio: Portfolio, slug: string): string 
     `
     : "";
   const about = renderAboutSection(portfolio, profilePicture, slug);
-  const experienceItems = settings.experience.filter((item) => item.role || item.organization);
+  const experienceItems = settings.experience
+    .filter((item) => item.role || item.organization)
+    .sort((a, b) => (b.startDate || b.endDate).localeCompare(a.startDate || a.endDate));
   const experience = settings.showExperience && experienceItems.length
     ? renderExperienceSection(experienceItems, portfolio)
     : "";
-  const educationItems = settings.education.filter((item) => item.institution || item.qualification);
+  const educationItems = settings.education
+    .filter((item) => item.institution || item.qualification)
+    .sort((a, b) => (b.startDate || b.endDate).localeCompare(a.startDate || a.endDate));
   const education = settings.showEducation && educationItems.length
     ? renderEducationSection(educationItems, portfolio)
     : "";
@@ -78,6 +82,7 @@ export function renderPortfolioHome(portfolio: Portfolio, slug: string): string 
             cover: settings.showProjectBanners,
             layout: settings.featuredProjectLayout,
             alignment: settings.featuredProjectTextAlignment,
+            showProjectLinks: settings.showProjectLinksOnHomepage,
           },
           (project.skillIds ?? []).map((id) => settings.skillCatalog.find((skill) => skill.id === id)?.name).filter((name): name is string => Boolean(name)),
         )).join("")}
@@ -417,7 +422,7 @@ export function renderCertificationsSection(portfolio: Portfolio, categoryIds?: 
   const { settings } = portfolio;
   const items = settings.certifications.filter((certification) =>
     !categoryIds || certification.categoryIds.some((id) => categoryIds.has(id)),
-  );
+  ).sort((a, b) => b.date.localeCompare(a.date));
   if (!settings.showCertifications || !items.length) return "";
   return `
     <section class="experience-public ${publicStyles.experiencePublicClasses}" id="${categoryIds ? "category-certifications" : "certifications"}">
@@ -517,7 +522,7 @@ function renderWorkSection(
   const gallery = galleryProjects.length
     ? `
       <div class="public-gallery ${settings.showProjectHover ? "projects-hover-preview" : ""} ${publicStyles.publicGalleryClasses}">
-        ${galleryProjects.map((project, index) => renderGalleryCard(project, portfolio, index)).join("")}
+        ${galleryProjects.map((project, index) => renderGalleryCard(project, portfolio, index, true)).join("")}
       </div>
     `
     : "";

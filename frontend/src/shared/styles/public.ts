@@ -464,12 +464,12 @@ export const projectHoverDescriptionClasses = [
   "[transition:opacity_.16s_ease,_transform_.16s_ease]",
   "[.projects-hover-preview_.public-gallery-card:hover_&]:[opacity:1]",
   "[.projects-hover-preview_.public-gallery-card:hover_&]:[transform:translateY(0)]",
-  "[.projects-hover-preview_.public-gallery-card:focus-visible_&]:[opacity:1]",
-  "[.projects-hover-preview_.public-gallery-card:focus-visible_&]:[transform:translateY(0)]",
+  "[.projects-hover-preview_.public-gallery-card:focus-within_&]:[opacity:1]",
+  "[.projects-hover-preview_.public-gallery-card:focus-within_&]:[transform:translateY(0)]",
   "[.projects-hover-preview_.public-gallery-card:hover_&]:[visibility:visible]",
   "[.projects-hover-preview_.public-gallery-card:hover_&]:[transition-delay:0s]",
-  "[.projects-hover-preview_.public-gallery-card:focus-visible_&]:[visibility:visible]",
-  "[.projects-hover-preview_.public-gallery-card:focus-visible_&]:[transition-delay:0s]",
+  "[.projects-hover-preview_.public-gallery-card:focus-within_&]:[visibility:visible]",
+  "[.projects-hover-preview_.public-gallery-card:focus-within_&]:[transition-delay:0s]",
   "[.projects-hover-preview_&]:[align-items:center]",
   "[.projects-hover-preview_&]:[padding:clamp(14px,_3vw,_28px)]",
   "[.projects-hover-preview_&]:[border:1px_var(--line-style,_solid)_color-mix(in_srgb,_var(--ink)_18%,_transparent)]",
@@ -486,11 +486,10 @@ export const projectHoverDescriptionClasses = [
 ].join(" ");
 
 export const publicGalleryCardClasses = [
-  "public-gallery-card [min-width:0] [overflow:hidden] [padding:0]",
+  "public-gallery-card [display:flex] [min-width:0] [flex-direction:column] [align-items:stretch] [overflow:hidden] [padding:0]",
   "[border:1px_var(--line-style)_color-mix(in_srgb,_var(--ink)_12%,_transparent)]",
   "[border-radius:var(--radius)] [background:var(--surface)] [color:var(--ink)]",
-  "[text-align:left] [cursor:pointer] [transition:transform_.18s_ease,_box-shadow_.18s_ease]",
-  "[&:hover]:[transform:translateY(-3px)] [&:hover]:[box-shadow:0_12px_30px_#30282015]",
+  "[text-align:left] [transition:transform_.18s_ease,_box-shadow_.18s_ease]",
   "[.projects-hover-preview_&]:[position:relative]",
 ].join(" ");
 
@@ -507,8 +506,8 @@ export const publicGalleryCoverClasses = [
   "[&_small]:[transition:opacity_.16s_ease,_transform_.16s_ease]",
   "[.public-gallery-card:hover_&_small]:[opacity:1]",
   "[.public-gallery-card:hover_&_small]:[transform:translateY(0)]",
-  "[.public-gallery-card:focus-visible_&_small]:[opacity:1]",
-  "[.public-gallery-card:focus-visible_&_small]:[transform:translateY(0)]",
+  "[.public-gallery-card:focus-within_&_small]:[opacity:1]",
+  "[.public-gallery-card:focus-within_&_small]:[transform:translateY(0)]",
   "max-[560px]:[height:185px] max-[560px]:[&_small]:[opacity:1]",
   "max-[560px]:[&_small]:[transform:none]",
   "[.preview-fullwidth_.live-preview-frame_&]:[height:clamp(100px,_calc(450px_/_var(--project-columns,_3)),_190px)]",

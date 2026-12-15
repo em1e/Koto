@@ -241,16 +241,16 @@ export function renderProjectModal(portfolio: Portfolio, existing?: Project): st
               <input name="coverPositionY" type="range" min="0" max="100" step="1" value="${project.coverPositionY}" />
             </label>
           </div>
-          <div data-visible-when="image:cover">
+          <div data-visible-when="image:cover" ${project.cover ? "" : "hidden"}>
             <label class="checkbox-setting [display:flex] [align-items:center] [gap:8px] [&_input]:[width:15px] [&_input]:[min-height:15px] [&_input]:[accent-color:var(--accent)]">
               <input name="useCustomPopupCoverHeight" type="checkbox" ${project.popupCoverHeight ? "checked" : ""} />
               Use a different cover height for this project
             </label>
-            <div class="conditional-settings [&[hidden]]:[display:none] [display:grid] [gap:13px]" data-visible-when="useCustomPopupCoverHeight">
+            <div class="conditional-settings [&[hidden]]:[display:none] [display:grid] [gap:13px]" data-visible-when="useCustomPopupCoverHeight" ${project.popupCoverHeight ? "" : "hidden"}>
               <label class="range-label [grid-template-columns:1fr_auto] [align-items:center] [&_input]:[grid-column:1_/_-1] [&_input]:[width:100%] [&_input]:[accent-color:var(--accent)]">
                 Popup cover height
                 <output class="popup-cover-height-value">${popupCoverHeight}px</output>
-                <input name="popupCoverHeight" type="range" min="120" max="700" step="20" value="${popupCoverHeight}" />
+                <input name="popupCoverHeight" type="range" min="50" max="300" step="10" value="${popupCoverHeight}" ${project.popupCoverHeight ? "" : "disabled"} />
               </label>
             </div>
           </div>
@@ -264,6 +264,7 @@ export function renderProjectModal(portfolio: Portfolio, existing?: Project): st
               <button type="button" data-add-block="paragraph">+ Text</button>
               <button type="button" data-add-block="image">+ Image</button>
               <button type="button" data-add-block="youtube">+ YouTube</button>
+              <button type="button" data-add-block="button">+ Link button</button>
             </div>
           </div>
           <div class="proof-block-list proof-blocks">${proofBlocks}</div>
@@ -320,6 +321,11 @@ export function renderProofBlock(block: ProofBlock, index: number): string {
         </details>
       </span>
     `;
+  } else if (block.type === "button") {
+    field = `
+      <label>Button label<input aria-label="Button label" name="proof-${index}-value" value="${escapeHtml(block.value)}" placeholder="Live demo" /></label>
+      <label>Button URL<input aria-label="Button URL" name="proof-${index}-url" type="url" value="${escapeHtml(block.url ?? "")}" placeholder="https://example.com" /></label>
+    `;
   } else {
     const label = block.type === "youtube" ? "YouTube URL" : "Heading content";
     const inputType = block.type === "youtube" ? 'type="url"' : "";
@@ -349,6 +355,9 @@ export function collectProject(form: HTMLFormElement): Project {
   const proof: ProofBlock[] = [...form.querySelectorAll<HTMLElement>(".proof-block")].map((block) => {
     const type = block.querySelector<HTMLInputElement>('input[name$="-type"]')!.value as ProofBlock["type"];
     const value = block.querySelector<HTMLInputElement | HTMLTextAreaElement>('[name$="-value"]')?.value.trim() ?? "";
+    if (type === "button") {
+      return { type, value, url: block.querySelector<HTMLInputElement>('input[name$="-url"]')?.value.trim() ?? "" };
+    }
     if (type !== "image") return { type, value };
     return {
       type, value,
@@ -357,7 +366,7 @@ export function collectProject(form: HTMLFormElement): Project {
       imagePositionX: Number(block.querySelector<HTMLInputElement>('input[name$="-positionX"]')?.value ?? 50),
       imagePositionY: Number(block.querySelector<HTMLInputElement>('input[name$="-positionY"]')?.value ?? 50),
     };
-  }).filter((block) => block.value);
+  }).filter((block) => block.type === "button" ? block.value || block.url : block.value);
   return {
     id: form.dataset.id!,
     title: String(data.get("title") || "").trim(),
@@ -395,6 +404,9 @@ export async function processProjectImageUploads(form: HTMLFormElement, project:
   project.proof = [...form.querySelectorAll<HTMLElement>(".proof-block")].map((block) => {
     const type = block.querySelector<HTMLInputElement>('input[name$="-type"]')!.value as ProofBlock["type"];
     const value = block.querySelector<HTMLInputElement | HTMLTextAreaElement>('[name$="-value"]')?.value.trim() ?? "";
+    if (type === "button") {
+      return { type, value, url: block.querySelector<HTMLInputElement>('input[name$="-url"]')?.value.trim() ?? "" };
+    }
     if (type !== "image") return { type, value };
     return {
       type, value,
@@ -403,9 +415,22 @@ export async function processProjectImageUploads(form: HTMLFormElement, project:
       imagePositionX: Number(block.querySelector<HTMLInputElement>('input[name$="-positionX"]')?.value ?? 50),
       imagePositionY: Number(block.querySelector<HTMLInputElement>('input[name$="-positionY"]')?.value ?? 50),
     };
-  }).filter((block) => block.value);
+  }).filter((block) => block.type === "button" ? block.value || block.url : block.value);
   const invalidVideo = project.proof.find((block) => block.type === "youtube" && !youtubeEmbedUrl(block.value));
   if (invalidVideo) throw new Error(`This YouTube link is not recognized: ${invalidVideo.value}`);
+  const invalidButton = project.proof.find((block) =>
+    block.type === "button" && (!block.value || !isWebUrl(block.url ?? "")),
+  );
+  if (invalidButton) throw new Error(`Enter a valid http or https URL for "${invalidButton.value}".`);
+}
+
+function isWebUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
 }
 
 // add a blank block to the project story

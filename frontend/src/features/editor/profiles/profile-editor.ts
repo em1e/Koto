@@ -39,12 +39,12 @@ const pageCopy: Record<ProfileTab, { title: string; description: string; addLabe
 export function renderProfileTab(tab: ProfileTab, portfolio: Portfolio): string {
   const { title, description, addLabel, empty } = pageCopy[tab];
   const entries = tab === "experience"
-    ? portfolio.settings.experience.map((item) => renderProfileCard(tab, item, item.role, item.organization, item.description, item.evidenceImages, [item.startDate, item.endDate].filter(Boolean).join(" – "))).join("")
+    ? [...portfolio.settings.experience].sort((a, b) => (b.startDate || b.endDate).localeCompare(a.startDate || a.endDate)).map((item) => renderProfileCard(tab, item, item.role, item.organization, item.description, item.evidenceImages, [item.startDate, item.endDate].filter(Boolean).join(" – "))).join("")
     : tab === "education"
-      ? portfolio.settings.education.map((item) => renderProfileCard(tab, item, item.qualification || item.institution, item.institution, item.description, item.evidenceImages, [item.startDate, item.endDate].filter(Boolean).join(" – "))).join("")
+      ? [...portfolio.settings.education].sort((a, b) => (b.startDate || b.endDate).localeCompare(a.startDate || a.endDate)).map((item) => renderProfileCard(tab, item, item.qualification || item.institution, item.institution, item.description, item.evidenceImages, [item.startDate, item.endDate].filter(Boolean).join(" – "))).join("")
       : tab === "hobbies"
         ? portfolio.settings.hobbies.map((item) => renderProfileCard(tab, item, item.name, "", item.description, item.images, "")).join("")
-        : portfolio.settings.certifications.map((item) => renderProfileCard(tab, item, item.name, item.issuer, item.description, item.evidenceImages, item.date)).join("");
+        : [...portfolio.settings.certifications].sort((a, b) => b.date.localeCompare(a.date)).map((item) => renderProfileCard(tab, item, item.name, item.issuer, item.description, item.evidenceImages, item.date)).join("");
 
   return `
     <section class="${editorStyles.tabPageClasses}">

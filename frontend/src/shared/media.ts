@@ -53,3 +53,24 @@ export function youtubeEmbedUrl(value: string): string | null {
     return null;
   }
 }
+
+export function youtubePlayerUrl(
+  value: string,
+  options: { autoplay?: boolean; mute?: boolean; controls?: boolean; loop?: boolean } = {},
+): string | null {
+  const embedUrl = youtubeEmbedUrl(value);
+  if (!embedUrl) return null;
+
+  const playerUrl = new URL(embedUrl);
+  const videoId = playerUrl.pathname.split("/").pop() ?? "";
+  playerUrl.searchParams.set("controls", options.controls === false ? "0" : "1");
+  playerUrl.searchParams.set("playsinline", "1");
+  playerUrl.searchParams.set("rel", "0");
+  if (options.autoplay) playerUrl.searchParams.set("autoplay", "1");
+  if (options.mute) playerUrl.searchParams.set("mute", "1");
+  if (options.loop) {
+    playerUrl.searchParams.set("loop", "1");
+    playerUrl.searchParams.set("playlist", videoId);
+  }
+  return playerUrl.toString();
+}
