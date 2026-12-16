@@ -97,8 +97,6 @@ export const publicSiteClasses = [
   "[&::before]:[background-image:linear-gradient(180deg,_color-mix(in_srgb,_var(--page-bg)_var(--background-overlay,_88%),_transparent),_color-mix(in_srgb,_var(--page-bg)_var(--background-overlay,_88%),_transparent)),_var(--page-image)]",
   "[&::before]:[background-position:center,_var(--page-image-position,_center)] [&::before]:[background-size:cover]",
   "[&::before]:[filter:blur(var(--background-blur,_0px))] [&::before]:[transform:scale(1.04)]",
-  "[.card-hover-lift_.public-gallery-card:hover]:[transform:translateY(-3px)]",
-  "[.card-hover-lift_.public-gallery-card:hover]:[box-shadow:0_12px_28px_#0002]",
   "[.card-hover-zoom_.public-gallery-cover_img]:[transition:transform_.3s_ease]",
   "[.card-hover-zoom_.public-gallery-card:hover_.public-gallery-cover_img]:[transform:scale(1.06)]",
   "[.card-hover-glow_.public-gallery-card:hover]:[box-shadow:0_0_0_2px_var(--accent)]",

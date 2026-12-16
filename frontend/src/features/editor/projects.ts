@@ -12,18 +12,12 @@ import * as formStyles from "../../shared/styles/forms";
 
 // show searchable project cards
 export function renderProjects(portfolio: Portfolio, query: string): string {
-  const featuredOrder = new Map(portfolio.settings.homeFeaturedProjectIds.map((id, index) => [id, index]));
+  const featuredIds = new Set(portfolio.settings.homeFeaturedProjectIds);
   const projects = portfolio.projects.filter((project) => {
     const text = `${project.title} ${project.description} ${project.tags.join(" ")}`.toLowerCase();
     return text.includes(query.toLowerCase());
   }).sort((a, b) => {
-    const aOrder = featuredOrder.get(a.id);
-    const bOrder = featuredOrder.get(b.id);
-    if (aOrder !== undefined || bOrder !== undefined) {
-      if (aOrder === undefined) return 1;
-      if (bOrder === undefined) return -1;
-      return aOrder - bOrder;
-    }
+    if (featuredIds.has(a.id) !== featuredIds.has(b.id)) return featuredIds.has(a.id) ? -1 : 1;
     return (b.startDate || b.date).localeCompare(a.startDate || a.date);
   });
   const projectContent = projects.length
@@ -134,6 +128,7 @@ export function renderProjectModal(portfolio: Portfolio, existing?: Project): st
     coverPositionX: 50,
     coverPositionY: 50,
     popupCoverHeight: undefined,
+    popupLinkButtonPosition: "story" as const,
     proof: [],
   };
   const skillPicker = renderSkillPicker(portfolio.settings.skillCatalog, project.skillIds ?? []);
@@ -205,6 +200,13 @@ export function renderProjectModal(portfolio: Portfolio, existing?: Project): st
           <label>
             A short description
             <textarea name="description" rows="3" maxlength="280" placeholder="What is this project about?">${escapeHtml(project.description)}</textarea>
+          </label>
+          <label>
+            Link button placement in the read-more popup
+            <select name="popupLinkButtonPosition">
+              <option value="top" ${project.popupLinkButtonPosition === "top" ? "selected" : ""}>At the top, before the project story</option>
+              <option value="story" ${project.popupLinkButtonPosition !== "top" ? "selected" : ""}>In the project story</option>
+            </select>
           </label>
           <fieldset class="project-category-picker [display:grid] [gap:8px] [margin:0] [padding:11px] [border:1px_solid_var(--line)] [border-radius:8px]">
             Categories <span class="optional [display:inline] [margin-left:5px] [color:#aaa39a] [font-size:9px] [font-weight:400] [.experience-visibility_>_&]:[margin:0]">select more than one with ⌘ / Ctrl</span>
@@ -285,10 +287,11 @@ export function renderProofBlock(block: ProofBlock, index: number): string {
   if (block.type === "paragraph") {
     field = `<textarea aria-label="Paragraph content" name="proof-${index}-value" rows="3" placeholder="Tell the story…">${escapeHtml(block.value)}</textarea>`;
   } else if (block.type === "image") {
+    const imageFit = block.imageFit ?? "contain";
     const imageStyle = [
       ...(block.value ? [] : ["display:none"]),
-      `height:${block.imageHeight ?? 320}px`,
-      `object-fit:${block.imageFit ?? "contain"}`,
+      `height:${imageFit === "cover" ? `${block.imageHeight ?? 320}px` : "auto"}`,
+      `object-fit:${imageFit}`,
       `object-position:${block.imagePositionX ?? 50}% ${block.imagePositionY ?? 50}%`,
     ].join(";");
 
@@ -302,22 +305,24 @@ export function renderProofBlock(block: ProofBlock, index: number): string {
           <label>
             Image fit
             <select name="proof-${index}-fit">
-              <option value="cover" ${(block.imageFit ?? "contain") === "cover" ? "selected" : ""}>Crop to fill</option>
-              <option value="contain" ${(block.imageFit ?? "contain") === "contain" ? "selected" : ""}>Fit entire image</option>
+              <option value="cover" ${imageFit === "cover" ? "selected" : ""}>Crop to fill</option>
+              <option value="contain" ${imageFit === "contain" ? "selected" : ""}>Fit entire image</option>
             </select>
           </label>
-          <label>
-            Image height <output>${block.imageHeight ?? 320}px</output>
-            <input name="proof-${index}-height" type="range" min="100" max="700" step="20" value="${block.imageHeight ?? 320}" />
-          </label>
-          <label>
-            Horizontal crop <output>${block.imagePositionX ?? 50}%</output>
-            <input name="proof-${index}-positionX" type="range" min="0" max="100" value="${block.imagePositionX ?? 50}" />
-          </label>
-          <label>
-            Vertical crop <output>${block.imagePositionY ?? 50}%</output>
-            <input name="proof-${index}-positionY" type="range" min="0" max="100" value="${block.imagePositionY ?? 50}" />
-          </label>
+          <div class="conditional-settings [&[hidden]]:[display:none] [display:grid] [gap:13px]" data-visible-when="proof-${index}-fit:cover" ${imageFit === "cover" ? "" : "hidden"}>
+            <label>
+              Image height <output>${block.imageHeight ?? 320}px</output>
+              <input name="proof-${index}-height" type="range" min="100" max="700" step="20" value="${block.imageHeight ?? 320}" />
+            </label>
+            <label>
+              Horizontal crop <output>${block.imagePositionX ?? 50}%</output>
+              <input name="proof-${index}-positionX" type="range" min="0" max="100" value="${block.imagePositionX ?? 50}" />
+            </label>
+            <label>
+              Vertical crop <output>${block.imagePositionY ?? 50}%</output>
+              <input name="proof-${index}-positionY" type="range" min="0" max="100" value="${block.imagePositionY ?? 50}" />
+            </label>
+          </div>
         </details>
       </span>
     `;
@@ -386,6 +391,7 @@ export function collectProject(form: HTMLFormElement): Project {
     coverPositionX: Number(data.get("coverPositionX") ?? 50),
     coverPositionY: Number(data.get("coverPositionY") ?? 50),
     popupCoverHeight: data.get("useCustomPopupCoverHeight") === "on" ? Number(data.get("popupCoverHeight") ?? 320) : undefined,
+    popupLinkButtonPosition: data.get("popupLinkButtonPosition") === "top" ? "top" : "story",
     proof,
   };
 }

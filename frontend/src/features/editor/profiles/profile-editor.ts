@@ -1,6 +1,6 @@
 import { newId, type Certification, type Education, type Experience, type Hobby, type Portfolio } from "../../../domain/portfolio";
 import { escapeHtml } from "../../../shared/html";
-import { compressImageFile } from "../../../shared/media";
+import { compressImageFile, youtubeEmbedUrl } from "../../../shared/media";
 import { renderSkillPicker } from "../../../shared/skill-picker";
 import * as buttonStyles from "../../../shared/styles/buttons";
 import * as editorStyles from "../../../shared/styles/editor";
@@ -128,7 +128,7 @@ export function createProfileEntry(tab: ProfileTab): ProfileEntry {
       evidenceImages: [],
     };
   }
-  if (tab === "hobbies") return { id: newId(), name: "", description: "", images: [] };
+  if (tab === "hobbies") return { id: newId(), name: "", description: "", images: [], videos: [] };
   return { id: newId(), name: "", issuer: "", date: "", description: "", categoryIds: [], evidenceImages: [] };
 }
 
@@ -143,7 +143,7 @@ export function renderProfileEntryModal(tab: ProfileTab, portfolio: Portfolio, e
     : tab === "education"
       ? renderEducationForm("institution" in item ? item : createProfileEntry("education"), portfolio)
       : tab === "hobbies"
-        ? renderHobbyForm("images" in item ? item : createProfileEntry("hobbies"), portfolio)
+        ? renderHobbyForm("images" in item ? item : createProfileEntry("hobbies"))
         : renderCertificationForm("issuer" in item ? item : createProfileEntry("certifications"), portfolio);
   const label = existing ? "Save changes" : "Add entry";
   return `
@@ -203,7 +203,10 @@ export async function collectProfileEntry(form: HTMLFormElement, tab: ProfileTab
     name: valueOf(form, "name"),
     description: valueOf(form, "description"),
     images,
-    skillIds: [...form.querySelectorAll<HTMLInputElement>('input[name="skillIds"]:checked')].map((input) => input.value),
+    videos: [...new Set(valueOf(form, "videos").split(/\r?\n/).map((url) => url.trim()).filter(Boolean))].map((url) => {
+      if (!youtubeEmbedUrl(url)) throw new Error("Hobby videos must be valid YouTube links.");
+      return url;
+    }),
   };
   return {
     id,
@@ -266,13 +269,13 @@ function renderEducationForm(item: Education, portfolio: Portfolio): string {
   `;
 }
 
-function renderHobbyForm(item: Hobby, portfolio: Portfolio): string {
+function renderHobbyForm(item: Hobby): string {
   return `
     ${profileInput("Name", "name", item.name, "Gardening", "text", true)}
-    <label>Description<textarea data-field="description" rows="3" required placeholder="What you enjoy about it">${escapeHtml(item.description)}</textarea></label>
-    ${renderSkillPicker(portfolio.settings.skillCatalog, item.skillIds ?? [])}
+    <label>Description <span class="optional [display:inline] [margin-left:5px] [color:#aaa39a] [font-size:9px] [font-weight:400]">optional</span><textarea data-field="description" rows="3" placeholder="What you enjoy about it">${escapeHtml(item.description)}</textarea></label>
     ${renderSavedImages(item.images, "hobby images")}
     ${imageUpload("Images (optional)")}
+    <label>YouTube videos <span class="optional [display:inline] [margin-left:5px] [color:#aaa39a] [font-size:9px] [font-weight:400]">one link per line</span><textarea data-field="videos" rows="3" placeholder="https://youtu.be/...">${escapeHtml((item.videos ?? []).join("\n"))}</textarea></label>
   `;
 }
 

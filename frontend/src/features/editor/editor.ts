@@ -768,8 +768,8 @@ export function startEditor(
           else portfolio.settings.education[index] = entry;
         } else if (tab === "hobbies") {
           const entry = await collectProfileEntry(form, "hobbies");
-          if (!entry.name || !entry.description) {
-            notify("Hobbies need a name and description.");
+          if (!entry.name) {
+            notify("Add a hobby name before saving.");
             return;
           }
           const index = portfolio.settings.hobbies.findIndex((item) => item.id === entry.id);
@@ -822,7 +822,6 @@ export function startEditor(
         portfolio.categories.forEach((category) => { category.skillIds = retainKnownSkills(category.skillIds); });
         portfolio.settings.experience.forEach((item) => { item.skillIds = retainKnownSkills(item.skillIds); });
         portfolio.settings.education.forEach((item) => { item.skillIds = retainKnownSkills(item.skillIds); });
-        portfolio.settings.hobbies.forEach((item) => { item.skillIds = retainKnownSkills(item.skillIds); });
         portfolio.settings.certifications.forEach((item) => { item.skillIds = retainKnownSkills(item.skillIds); });
       } catch (error) {
         notify(error instanceof Error ? error.message : "Profile changes could not be saved.");

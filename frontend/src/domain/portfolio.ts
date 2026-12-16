@@ -38,6 +38,7 @@ export type Project = {
   coverPositionX: number;
   coverPositionY: number;
   popupCoverHeight?: number;
+  popupLinkButtonPosition?: "top" | "story";
   proof: ProofBlock[];
 };
 
@@ -71,7 +72,7 @@ export type Hobby = {
   name: string;
   description: string;
   images: string[];
-  skillIds?: string[];
+  videos: string[];
 };
 
 export type Certification = {
@@ -153,11 +154,11 @@ export type Settings = {
   aboutPageTitle: string;
   aboutPageText: string;
   showHobbyGalleryOnAboutPage: boolean;
-  aboutPageLayout: "in-containers" | "stacked" | "portrait-left" | "portrait-right" | "portrait-top" | "text-first";
+  aboutPageLayout: "in-containers" | "portrait-left" | "portrait-right" | "portrait-top" | "text-first";
   aboutTextAlignment: TextAlignment;
   aboutSkillLayout: "cards" | "compact";
   aboutHobbyLayout: "masonry" | "cards" | "compact";
-  homepageAboutLayout: "in-containers" | "stacked" | "portrait-left" | "portrait-top" | "portrait-right" | "text-first";
+  homepageAboutLayout: "in-containers" | "portrait-left" | "portrait-top" | "portrait-right" | "text-first";
   aboutReadMoreStyle: "link" | "button";
   homepageAboutBackground: "text" | "section" | "none";
   homepageAboutColumns: 1 | 2 | 3;
@@ -167,7 +168,6 @@ export type Settings = {
   homepageAboutSkillDisplay: "bubbles" | "proficiency-bars";
   homepageAboutSkillShowProficiency: boolean;
   homepageAboutSkillBubbleColor: "surface" | "accent" | "transparent";
-  homepageAboutSkillPadding: number;
   homepageAboutSkillGap: number;
   showAboutImage: boolean;
   showAboutPageSkills: boolean;
@@ -222,7 +222,8 @@ export type Settings = {
   hobbiesHeading: string;
   showHobbiesHeading: boolean;
   hobbiesHeadingAlignment: TextAlignment;
-  hobbiesLayout: "cards" | "gallery" | "compact";
+  hobbiesDescription: string;
+  hobbiesLayout: "cards" | "gallery" | "compact" | "alternating" | "masonry";
   showHobbyNames: boolean;
   showHobbyDescriptions: boolean;
   showHobbyImages: boolean;
@@ -231,6 +232,7 @@ export type Settings = {
   certificationsHeading: string;
   showCertificationsHeading: boolean;
   certificationsHeadingAlignment: TextAlignment;
+  certificationsLayout: ExperienceLayout;
   showCertificationDates: boolean;
   showCertificationIssuer: boolean;
   showCertificationDescription: boolean;
@@ -254,7 +256,7 @@ export type Settings = {
   showContactOnAboutPage: boolean;
   backgroundOverlay: number;
   backgroundBlur: number;
-  cardHoverEffect: "none" | "lift" | "zoom" | "glow";
+  cardHoverEffect: "none" | "zoom" | "glow";
   includeExperienceEvidenceInCategoryImages: boolean;
   includeProjectEvidenceInCategoryImages: boolean;
   homepageLayout: "editorial" | "centered" | "split" | "minimal";
@@ -327,6 +329,9 @@ export type Settings = {
   showProjectHover: boolean;
   projectHoverLift: boolean;
   projectHoverTint: boolean;
+  projectCardShadow: boolean;
+  projectCardTextOnHover: boolean;
+  projectHoverInfoPosition: "media" | "text";
   showProjectReadButton: boolean;
   showProjectLinksOnHomepage: boolean;
   showProjectVideoOnHover: boolean;
@@ -349,6 +354,16 @@ export type Settings = {
   nav: "top" | "left" | "right" | "bottom";
   navHoverBackground: boolean;
   navHoverColor: string;
+  buttonBackground: string;
+  buttonHoverBackground: string;
+  buttonTextColor: string;
+  buttonHoverTextColor: string;
+  buttonBorderColor: string;
+  buttonBorderWidth: number;
+  buttonPaddingX: number;
+  buttonPaddingY: number;
+  buttonRadius: number;
+  buttonBold: boolean;
 };
 
 export type Portfolio = {
@@ -388,7 +403,6 @@ export const starterSettings: Settings = {
   homepageAboutSkillDisplay: "bubbles",
   homepageAboutSkillShowProficiency: false,
   homepageAboutSkillBubbleColor: "surface",
-  homepageAboutSkillPadding: 8,
   homepageAboutSkillGap: 7,
   showAboutImage: true,
   showAboutPageSkills: true,
@@ -443,6 +457,7 @@ export const starterSettings: Settings = {
   hobbiesHeading: "Outside of work",
   showHobbiesHeading: true,
   hobbiesHeadingAlignment: "left",
+  hobbiesDescription: "",
   hobbiesLayout: "cards",
   showHobbyNames: true,
   showHobbyDescriptions: true,
@@ -452,6 +467,7 @@ export const starterSettings: Settings = {
   certificationsHeading: "Certifications",
   showCertificationsHeading: true,
   certificationsHeadingAlignment: "left",
+  certificationsLayout: "cards",
   showCertificationDates: true,
   showCertificationIssuer: true,
   showCertificationDescription: true,
@@ -475,7 +491,7 @@ export const starterSettings: Settings = {
   showContactOnAboutPage: false,
   backgroundOverlay: 88,
   backgroundBlur: 0,
-  cardHoverEffect: "lift",
+  cardHoverEffect: "none",
   includeExperienceEvidenceInCategoryImages: false,
   includeProjectEvidenceInCategoryImages: false,
   homepageLayout: "editorial",
@@ -548,6 +564,9 @@ export const starterSettings: Settings = {
   showProjectHover: false,
   projectHoverLift: true,
   projectHoverTint: false,
+  projectCardShadow: true,
+  projectCardTextOnHover: false,
+  projectHoverInfoPosition: "media",
   showProjectReadButton: true,
   showProjectLinksOnHomepage: false,
   showProjectVideoOnHover: false,
@@ -570,6 +589,16 @@ export const starterSettings: Settings = {
   nav: "top",
   navHoverBackground: false,
   navHoverColor: "#f0ece7",
+  buttonBackground: "#3f7180",
+  buttonHoverBackground: "#558795",
+  buttonTextColor: "#f5f2eb",
+  buttonHoverTextColor: "#ffffff",
+  buttonBorderColor: "#9bb2b5",
+  buttonBorderWidth: 1,
+  buttonPaddingX: 16,
+  buttonPaddingY: 10,
+  buttonRadius: 20,
+  buttonBold: false,
 };
 
 // make a unique id for saved portfolio items
@@ -590,8 +619,33 @@ export function createStarterPortfolio(): Portfolio {
 
 // fill in defaults so older saved portfolios still work
 export function normalizePortfolio(portfolio: Portfolio): Portfolio {
-  const storedSettings = portfolio.settings as Partial<Settings>;
-  const settings = { ...starterSettings, ...storedSettings };
+  type LegacyButtonSettings = {
+    projectLinkButtonStyle?: string;
+    projectLinkButtonRadius?: number;
+    projectLinkButtonBackground?: string;
+    projectLinkButtonText?: string;
+    projectLinkButtonBorder?: string;
+  };
+  const storedSettings = portfolio.settings as Partial<Settings> & LegacyButtonSettings;
+  const {
+    projectLinkButtonStyle,
+    projectLinkButtonRadius,
+    projectLinkButtonBackground,
+    projectLinkButtonText,
+    projectLinkButtonBorder,
+    ...savedSettings
+  } = storedSettings;
+  const settings = { ...starterSettings, ...savedSettings };
+  if (storedSettings.buttonBackground === undefined && projectLinkButtonStyle === "custom") {
+    settings.buttonBackground = projectLinkButtonBackground ?? starterSettings.buttonBackground;
+    settings.buttonHoverBackground = projectLinkButtonBackground ?? starterSettings.buttonHoverBackground;
+    settings.buttonTextColor = projectLinkButtonText ?? starterSettings.buttonTextColor;
+    settings.buttonHoverTextColor = projectLinkButtonText ?? starterSettings.buttonHoverTextColor;
+    settings.buttonBorderColor = projectLinkButtonBorder ?? starterSettings.buttonBorderColor;
+  }
+  if (storedSettings.buttonRadius === undefined && projectLinkButtonRadius !== undefined) {
+    settings.buttonRadius = projectLinkButtonRadius;
+  }
   settings.heroEyebrow ||= starterSettings.heroEyebrow;
   settings.heroTitle ||= settings.title;
   settings.heroDescription ||= settings.subtitle;
@@ -602,11 +656,13 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
   settings.showHobbyGalleryOnAboutPage ??= true;
   settings.aboutPageLayout ??= starterSettings.aboutPageLayout;
   if ((storedSettings.aboutPageLayout as string | undefined) === "side-by-side") settings.aboutPageLayout = "in-containers";
+  if ((storedSettings.aboutPageLayout as string | undefined) === "stacked") settings.aboutPageLayout = "portrait-top";
   settings.aboutReadMoreStyle ??= starterSettings.aboutReadMoreStyle;
   settings.aboutTextAlignment ??= starterSettings.aboutTextAlignment;
   settings.aboutSkillLayout ??= starterSettings.aboutSkillLayout;
   settings.aboutHobbyLayout ??= starterSettings.aboutHobbyLayout;
   settings.homepageAboutLayout ??= starterSettings.homepageAboutLayout;
+  if ((storedSettings.homepageAboutLayout as string | undefined) === "stacked") settings.homepageAboutLayout = "portrait-top";
   settings.homepageAboutBackground ??= starterSettings.homepageAboutBackground;
   settings.homepageAboutColumns ??= starterSettings.homepageAboutColumns;
   settings.homepageAboutPortraitWidth ??= starterSettings.homepageAboutPortraitWidth;
@@ -615,7 +671,6 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
   settings.homepageAboutSkillDisplay ??= starterSettings.homepageAboutSkillDisplay;
   settings.homepageAboutSkillShowProficiency ??= starterSettings.homepageAboutSkillShowProficiency;
   settings.homepageAboutSkillBubbleColor ??= starterSettings.homepageAboutSkillBubbleColor;
-  settings.homepageAboutSkillPadding ??= starterSettings.homepageAboutSkillPadding;
   settings.homepageAboutSkillGap ??= starterSettings.homepageAboutSkillGap;
   settings.showAboutImage ??= storedSettings.showProfilePicture ?? Boolean(settings.profilePicture);
   settings.showAboutPageSkills ??= true;
@@ -713,7 +768,10 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
   settings.hobbiesHeading ??= starterSettings.hobbiesHeading;
   settings.showHobbiesHeading ??= true;
   settings.hobbiesHeadingAlignment ??= starterSettings.hobbiesHeadingAlignment;
+  settings.hobbiesDescription ??= "";
   settings.hobbiesLayout ??= starterSettings.hobbiesLayout;
+  const hobbyLayouts: Settings["hobbiesLayout"][] = ["cards", "gallery", "compact", "alternating", "masonry"];
+  if (!hobbyLayouts.includes(settings.hobbiesLayout)) settings.hobbiesLayout = starterSettings.hobbiesLayout;
   settings.showHobbyNames ??= true;
   settings.showHobbyDescriptions ??= true;
   settings.showHobbyImages ??= true;
@@ -729,6 +787,10 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
   settings.certificationsHeading ??= starterSettings.certificationsHeading;
   settings.showCertificationsHeading ??= true;
   settings.certificationsHeadingAlignment ??= starterSettings.certificationsHeadingAlignment;
+  settings.certificationsLayout ??= starterSettings.certificationsLayout;
+  if (!["timeline", "cards", "compact"].includes(settings.certificationsLayout)) {
+    settings.certificationsLayout = starterSettings.certificationsLayout;
+  }
   settings.showCertificationIssuer ??= true;
   settings.showCertificationDates ??= true;
   settings.showCertificationDescription ??= true;
@@ -752,13 +814,17 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
   settings.showContactOnAboutPage ??= false;
   settings.backgroundOverlay ??= 88;
   settings.backgroundBlur ??= 0;
-  settings.cardHoverEffect ??= "lift";
-  settings.hobbies = settings.hobbies.map((item) => ({
-    ...item,
-    images: item.images ?? [],
-    description: item.description ?? "",
-    skillIds: item.skillIds ?? [],
-  }));
+  settings.cardHoverEffect ??= starterSettings.cardHoverEffect;
+  if ((storedSettings.cardHoverEffect as string | undefined) === "lift") settings.cardHoverEffect = "none";
+  settings.hobbies = settings.hobbies.map((item) => {
+    const { skillIds: _legacySkillIds, ...hobby } = item as Hobby & { skillIds?: string[] };
+    return {
+      ...hobby,
+      images: item.images ?? [],
+      videos: item.videos ?? [],
+      description: item.description ?? "",
+    };
+  });
   settings.includeExperienceEvidenceInCategoryImages ??= false;
   settings.includeProjectEvidenceInCategoryImages ??= false;
   settings.homepageLayout ??= "editorial";
@@ -830,9 +896,21 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
   settings.sectionSpacing ??= 56;
   settings.projectColumns ??= 3;
   settings.showProjectHover ??= false;
-  settings.projectHoverLift ??= settings.cardHoverEffect === "lift";
   settings.projectHoverTint ??= false;
+  settings.projectCardShadow ??= true;
+  settings.projectCardTextOnHover ??= false;
+  settings.projectHoverInfoPosition ??= "media";
   settings.showProjectReadButton ??= true;
+  settings.buttonBackground = /^#[\da-f]{6}$/i.test(settings.buttonBackground) ? settings.buttonBackground : starterSettings.buttonBackground;
+  settings.buttonHoverBackground = /^#[\da-f]{6}$/i.test(settings.buttonHoverBackground) ? settings.buttonHoverBackground : starterSettings.buttonHoverBackground;
+  settings.buttonTextColor = /^#[\da-f]{6}$/i.test(settings.buttonTextColor) ? settings.buttonTextColor : starterSettings.buttonTextColor;
+  settings.buttonHoverTextColor = /^#[\da-f]{6}$/i.test(settings.buttonHoverTextColor) ? settings.buttonHoverTextColor : starterSettings.buttonHoverTextColor;
+  settings.buttonBorderColor = /^#[\da-f]{6}$/i.test(settings.buttonBorderColor) ? settings.buttonBorderColor : starterSettings.buttonBorderColor;
+  settings.buttonBorderWidth = Math.min(5, Math.max(0, settings.buttonBorderWidth ?? starterSettings.buttonBorderWidth));
+  settings.buttonPaddingX = Math.min(40, Math.max(0, settings.buttonPaddingX ?? starterSettings.buttonPaddingX));
+  settings.buttonPaddingY = Math.min(24, Math.max(0, settings.buttonPaddingY ?? starterSettings.buttonPaddingY));
+  settings.buttonRadius = Math.min(40, Math.max(0, settings.buttonRadius ?? starterSettings.buttonRadius));
+  settings.buttonBold ??= false;
   settings.showProjectLinksOnHomepage ??= false;
   settings.showProjectVideoOnHover ??= false;
   settings.sectionBackgroundMode = storedSettings.sectionBackgroundMode
@@ -867,6 +945,7 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
       popupCoverHeight: project.popupCoverHeight === undefined
         ? undefined
         : Math.min(300, Math.max(50, project.popupCoverHeight)),
+      popupLinkButtonPosition: project.popupLinkButtonPosition === "top" ? "top" : "story",
       startDate: project.startDate ?? "",
       endDate: project.endDate ?? "",
       skillIds: project.skillIds ?? [],

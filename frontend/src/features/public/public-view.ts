@@ -70,6 +70,16 @@ function applyPublicTheme(portfolio: Portfolio): void {
   root.style.setProperty("--accent", monochrome?.accent ?? settings.accent);
   root.style.setProperty("--button-bg", monochrome?.button ?? "#302d29");
   root.style.setProperty("--button-ink", monochrome?.buttonText ?? "#ffffff");
+  root.style.setProperty("--portfolio-button-background", settings.buttonBackground);
+  root.style.setProperty("--portfolio-button-hover-background", settings.buttonHoverBackground);
+  root.style.setProperty("--portfolio-button-text", settings.buttonTextColor);
+  root.style.setProperty("--portfolio-button-hover-text", settings.buttonHoverTextColor);
+  root.style.setProperty("--portfolio-button-border", settings.buttonBorderColor);
+  root.style.setProperty("--portfolio-button-border-width", `${settings.buttonBorderWidth}px`);
+  root.style.setProperty("--portfolio-button-padding-x", `${settings.buttonPaddingX}px`);
+  root.style.setProperty("--portfolio-button-padding-y", `${settings.buttonPaddingY}px`);
+  root.style.setProperty("--portfolio-button-radius", `${settings.buttonRadius}px`);
+  root.style.setProperty("--portfolio-button-font-weight", settings.buttonBold ? "700" : "400");
   root.style.setProperty("--radius", `${settings.radius}px`);
   root.style.setProperty("--section-spacing", `${settings.sectionSpacing}px`);
   root.style.setProperty("--category-page-spacing", `${settings.categoryPageSpacing}px`);

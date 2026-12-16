@@ -24,7 +24,6 @@ export function renderSettings(
 ): string {
   const { settings } = portfolio;
   const previewClass = previewOpen ? "" : "hidden";
-  const downloadClass = settings.backgroundImage ? "" : "hidden";
 
   return `
     <section class="${editorStyles.tabPageClasses}">
@@ -55,7 +54,6 @@ export function renderSettings(
           <div class="live-preview-scroll [min-height:0] [overflow:auto] [border:1px_solid_#e3e5e8] [border-radius:6px] [background:white] [.preview-fullwidth_&]:[border:0] [.preview-fullwidth_&]:[border-radius:0]">
             <iframe class="${editorStyles.livePreviewFrameClasses}" data-live-preview title="Live portfolio preview" sandbox="allow-same-origin allow-downloads"></iframe>
           </div>
-          <a class="background-download button quiet ${downloadClass} ${editorStyles.backgroundDownloadClasses}" data-download-background href="${escapeHtml(settings.backgroundImage)}" download="portfolio-background">Download background image</a>
           <button class="${buttonStyles.saveAppearanceButtonClasses}" type="submit">Save settings</button>
         </aside>
       </form>
@@ -200,6 +198,24 @@ function renderLookAndFeel(settings: Settings, templates: Portfolio["appearanceT
     ${renderToggle("showHomepageBanner", "Show homepage banner", settings.showHomepageBanner)}
     ${homepageBanner}
     ${customColors}
+    <details class="[display:grid] [gap:14px] [padding:12px] [border:1px_solid_var(--line)] [border-radius:8px] [background:#fff]">
+      <summary class="[cursor:pointer] [font-size:11px] [font-weight:600]">Shared button styling</summary>
+      <p class="settings-hint">Used for project links, read-more buttons, and skill buttons. Skill buttons keep their default background on hover.</p>
+      <div class="[display:grid] [grid-template-columns:repeat(2,_minmax(0,_1fr))] [gap:9px]">
+        <label>Background<input name="buttonBackground" type="color" value="${escapeHtml(settings.buttonBackground)}" /></label>
+        <label>Hover background<input name="buttonHoverBackground" type="color" value="${escapeHtml(settings.buttonHoverBackground)}" /></label>
+        <label>Text<input name="buttonTextColor" type="color" value="${escapeHtml(settings.buttonTextColor)}" /></label>
+        <label>Hover text<input name="buttonHoverTextColor" type="color" value="${escapeHtml(settings.buttonHoverTextColor)}" /></label>
+        <label>Border<input name="buttonBorderColor" type="color" value="${escapeHtml(settings.buttonBorderColor)}" /></label>
+        <label class="range-label">Border width <output>${settings.buttonBorderWidth}px</output><input name="buttonBorderWidth" type="range" min="0" max="5" step="1" value="${settings.buttonBorderWidth}" /></label>
+      </div>
+      <div class="[display:grid] [grid-template-columns:repeat(2,_minmax(0,_1fr))] [gap:9px]">
+        <label class="range-label">Horizontal padding <output>${settings.buttonPaddingX}px</output><input name="buttonPaddingX" type="range" min="0" max="40" step="1" value="${settings.buttonPaddingX}" /></label>
+        <label class="range-label">Vertical padding <output>${settings.buttonPaddingY}px</output><input name="buttonPaddingY" type="range" min="0" max="24" step="1" value="${settings.buttonPaddingY}" /></label>
+        <label class="range-label">Corner radius <output>${settings.buttonRadius}px</output><input name="buttonRadius" type="range" min="0" max="40" step="1" value="${settings.buttonRadius}" /></label>
+      </div>
+      ${renderToggle("buttonBold", "Bold button text", settings.buttonBold)}
+    </details>
     <label>Heading font<select name="headingFont">${renderFontOptions(settings.headingFont)}</select></label>
     <label>Body font<select name="bodyFont">${renderFontOptions(settings.bodyFont)}</select></label>
     ${renderDateFormatControl(settings)}
@@ -241,7 +257,6 @@ function renderLookAndFeel(settings: Settings, templates: Portfolio["appearanceT
     </label>
     <label class="range-label [grid-template-columns:1fr_auto] [align-items:center] [&_input]:[grid-column:1_/_-1] [&_input]:[width:100%] [&_input]:[accent-color:var(--accent)]">Background overlay <output>${settings.backgroundOverlay}%</output><input name="backgroundOverlay" type="range" min="0" max="80" step="5" value="${settings.backgroundOverlay}" /></label>
     <label class="range-label [grid-template-columns:1fr_auto] [align-items:center] [&_input]:[grid-column:1_/_-1] [&_input]:[width:100%] [&_input]:[accent-color:var(--accent)]">Background image blur <output>${settings.backgroundBlur}px</output><input name="backgroundBlur" type="range" min="0" max="16" step="1" value="${settings.backgroundBlur}" /></label>
-    <label>Card hover effect<select name="cardHoverEffect">${(["none", "lift", "zoom", "glow"] as const).map((effect) => `<option value="${effect}" ${settings.cardHoverEffect === effect ? "selected" : ""}>${effect === "lift" ? "Subtle lift" : effect === "zoom" ? "Image zoom" : effect === "glow" ? "Border glow" : "None"}</option>`).join("")}</select></label>
     <label class="range-label [grid-template-columns:1fr_auto] [align-items:center] [&_input]:[grid-column:1_/_-1] [&_input]:[width:100%] [&_input]:[accent-color:var(--accent)]">
       Corner roundness
       <span class="range-value [color:#90887f] [font-size:10px] [font-weight:400]">${settings.radius}px</span>
@@ -326,7 +341,6 @@ function renderAboutSettings(settings: Settings): string {
     ${renderSettingDivider("Homepage About section")}
     ${renderLayoutPicker("homepageAboutLayout", settings.homepageAboutLayout, [
       ["in-containers", "In containers"],
-      ["stacked", "Stacked"],
       ["portrait-left", "Portrait left"],
       ["portrait-top", "Portrait above"],
       ["portrait-right", "Portrait right"],
@@ -352,8 +366,6 @@ function renderAboutSettings(settings: Settings): string {
       ${renderToggle("homepageAboutSkillShowProficiency", "Show proficiency labels", settings.homepageAboutSkillShowProficiency)}
     </div>
     <div class="conditional-settings [&[hidden]]:[display:none] [display:grid] [gap:13px]" data-visible-when="homepageAboutSkillDisplay:bubbles">
-      <label>Skill bubble background<select name="homepageAboutSkillBubbleColor">${renderSelectOptions(["surface", "accent", "transparent"], settings.homepageAboutSkillBubbleColor)}</select></label>
-      <label class="range-label">Bubble padding <output>${settings.homepageAboutSkillPadding}px</output><input name="homepageAboutSkillPadding" type="range" min="2" max="20" step="1" value="${settings.homepageAboutSkillPadding}" /></label>
       <label class="range-label">Space between skills <output>${settings.homepageAboutSkillGap}px</output><input name="homepageAboutSkillGap" type="range" min="0" max="24" step="1" value="${settings.homepageAboutSkillGap}" /></label>
     </div>
     ${renderSettingDivider("About page")}
@@ -361,7 +373,6 @@ function renderAboutSettings(settings: Settings): string {
     ${renderToggle("showAboutPageLanguages", "Show languages on About page", settings.showAboutPageLanguages)}
     ${renderLayoutPicker("aboutPageLayout", settings.aboutPageLayout, [
       ["in-containers", "In containers"],
-      ["stacked", "Stacked"],
       ["portrait-left", "Portrait left"],
       ["portrait-top", "Portrait above"],
       ["portrait-right", "Portrait right"],
@@ -370,15 +381,15 @@ function renderAboutSettings(settings: Settings): string {
     <label>About text alignment<select name="aboutTextAlignment">${renderSelectOptions(["left", "center"], settings.aboutTextAlignment)}</select></label>
     ${renderVisualRadioPicker("aboutSkillLayout", "About page skills layout", [["cards", "Cards"], ["compact", "Compact"]], settings.aboutSkillLayout)}
     ${renderVisualRadioPicker("aboutLanguageLayout", "About page languages layout", [["cards", "Cards"], ["compact", "Compact"]], settings.aboutLanguageLayout)}
-    ${renderVisualRadioPicker("aboutHobbyLayout", "About page hobbies layout", [["masonry", "Masonry"], ["cards", "Cards"], ["compact", "Compact"]], settings.aboutHobbyLayout)}
     ${renderToggle("showHobbyGalleryOnAboutPage", "Show hobbies on About page", settings.showHobbyGalleryOnAboutPage)}
+    <div class="conditional-settings [&[hidden]]:[display:none] [display:grid] [gap:13px]" data-visible-when="showHobbyGalleryOnAboutPage">
+      ${renderVisualRadioPicker("aboutHobbyLayout", "About page hobbies layout", [["masonry", "Masonry"], ["cards", "Cards"], ["compact", "Compact"]], settings.aboutHobbyLayout)}
+    </div>
     <div class="[display:grid] [gap:8px] [padding:12px] [border:1px_solid_var(--line)] [border-radius:8px] [background:#fff]">
       <span class="[font-size:10px] [font-weight:600]">About page links and details</span>
       ${renderToggle("showSocialLinksOnAboutPage", "Show social links on About page", settings.showSocialLinksOnAboutPage)}
       ${renderToggle("showContactOnAboutPage", "Show contact details on About page", settings.showContactOnAboutPage)}
       ${renderToggle("showResumeOnAboutPage", "Show resume download on About page", settings.showResumeOnAboutPage)}
-      ${renderToggle("showSocialLinksInFooter", "Show social links in footer", settings.showSocialLinksInFooter)}
-      ${renderToggle("showResumeInFooter", "Show resume button in footer", settings.showResumeInFooter)}
     </div>
   `, false);
 }
@@ -389,9 +400,11 @@ function renderLayoutPicker<T extends string>(
   choices: readonly (readonly [T, string])[],
 ): string {
   const action = name === "homepageAboutLayout" ? "homepage-about-layout" : "about-page-layout";
+  const scope = name === "homepageAboutLayout" ? "This changes the profile image and text arrangement on the homepage." : "This changes the portrait and text arrangement on the About page.";
   return `<input type="hidden" name="${name}" value="${selected}" />
+    <p class="[margin:-4px_0_0] [color:#8f877e] [font-size:10px] [line-height:1.5]">${scope}</p>
     <div class="about-layout-picker [display:grid] [grid-template-columns:repeat(2,_minmax(0,_1fr))] [gap:10px]">
-      ${choices.map(([value, label]) => `<button type="button" class="layout-choice ${selected === value ? "selected" : ""} ${editorStyles.layoutChoiceClasses}" data-${action}="${value}" aria-pressed="${selected === value}"><span class="about-layout-preview about-layout-preview-${value}"><i></i><i></i><i></i></span><b>${label}</b></button>`).join("")}
+      ${choices.map(([value, label]) => `<button type="button" class="layout-choice ${selected === value ? "selected" : ""} ${editorStyles.layoutChoiceClasses}" data-${action}="${value}" aria-pressed="${selected === value}"><span class="about-layout-preview about-layout-preview-${name}-${value}" aria-hidden="true"><i></i><span><b></b><small></small><small></small></span></span><b>${label}</b></button>`).join("")}
     </div>`;
 }
 
@@ -403,11 +416,12 @@ function renderCategoryLayoutPicker(selected: Settings["homeCategoryDisplay"]): 
   return `
     <fieldset class="category-layout-picker">
       <legend>Category card image placement</legend>
+      <p class="[margin:-4px_0_0_0] [color:#8f877e] [font-size:10px] [line-height:1.5]">Choose which side the image appears on each category card on the homepage.</p>
       <div>
         ${choices.map(([value, label]) => `
           <label class="category-layout-choice ${selected === value ? "selected" : ""} ${editorStyles.layoutChoiceClasses}">
             <input type="radio" name="homeCategoryDisplay" value="${value}" ${selected === value ? "checked" : ""} />
-            <span class="category-layout-preview category-layout-preview-${value}"><i></i><span><b></b><small></small><small></small></span></span>
+            <span class="category-layout-preview category-layout-preview-${value}" aria-hidden="true"><i></i><span><b></b><small></small><small></small></span></span>
             <b>${label}</b>
           </label>
         `).join("")}
@@ -429,13 +443,31 @@ function renderVisualRadioPicker<T extends string>(
         ${choices.map(([value, label]) => `
           <label class="visual-option-choice ${selected === value ? "selected" : ""}">
             <input type="radio" name="${name}" value="${value}" ${selected === value ? "checked" : ""} />
-            <span class="visual-layout-preview visual-layout-preview-${value}" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="visual-layout-preview visual-layout-preview-${name}-${value}" aria-hidden="true">${renderVisualLayoutPreview(name, value)}</span>
             <b>${label}</b>
           </label>
         `).join("")}
       </div>
     </fieldset>
   `;
+}
+
+function renderVisualLayoutPreview(name: string, value: string): string {
+  if (name === "hobbiesLayout" || name === "aboutHobbyLayout") {
+    if (value === "alternating") {
+      return `<span class="preview-alternating-row"><i></i><span><b></b><small></small></span></span><span class="preview-alternating-row"><i></i><span><b></b><small></small></span></span>`;
+    }
+    if (value === "masonry") return "<i></i><i></i><i></i><i></i>";
+    if (value === "compact") return "<i></i><i></i><i></i>";
+    return `<span class="preview-hobby-card"><i></i><b></b></span><span class="preview-hobby-card"><i></i><b></b></span><span class="preview-hobby-card"><i></i><b></b></span>`;
+  }
+  if (name === "certificationsLayout" && value === "timeline") {
+    return "<i></i><i></i><i></i><i></i>";
+  }
+  if (value === "cards" || value === "gallery" || value === "featured-gallery" || value === "all-gallery") {
+    return "<i></i><i></i><i></i>";
+  }
+  return "<i></i><i></i><i></i>";
 }
 
 function renderSettingDivider(label: string): string {
@@ -527,19 +559,31 @@ function renderHobbiesSettings(settings: Settings): string {
     ${renderToggle("showHobbies", "Show hobbies section", settings.showHobbies)}
     <div class="conditional-settings [&[hidden]]:[display:none] [display:grid] [gap:13px]" data-visible-when="showHobbies">
       <label>Hobbies section heading<input name="hobbiesHeading" value="${escapeHtml(settings.hobbiesHeading)}" maxlength="80" /></label>
-      ${renderVisualRadioPicker("hobbiesLayout", "Hobby display style", [["cards", "Cards"], ["gallery", "Gallery"], ["compact", "Compact"]], settings.hobbiesLayout)}
-      ${renderToggle("showHobbyNames", "Show hobby names", settings.showHobbyNames)}
-      ${renderToggle("showHobbyDescriptions", "Show hobby descriptions", settings.showHobbyDescriptions)}
-      ${renderToggle("showHobbyImages", "Show hobby images", settings.showHobbyImages)}
+      <label>About hobbies<textarea name="hobbiesDescription" rows="3" placeholder="A short introduction to your interests">${escapeHtml(settings.hobbiesDescription)}</textarea></label>
+      ${renderVisualRadioPicker("hobbiesLayout", "Hobby display style", [
+        ["cards", "Cards"],
+        ["gallery", "Gallery cards"],
+        ["compact", "Compact"],
+        ["alternating", "Alternating image and text"],
+        ["masonry", "Pinterest-style media gallery"],
+      ], settings.hobbiesLayout)}
+      <p class="[margin:-4px_0_0] [color:#8f877e] [font-size:10px] [line-height:1.5]">Masonry is a media-only gallery; the other styles can show each hobby's name and description.</p>
+      <div class="conditional-settings [&[hidden]]:[display:none] [display:grid] [gap:13px]" data-visible-when="hobbiesLayout:cards,gallery,compact,alternating">
+        ${renderToggle("showHobbyNames", "Show hobby names", settings.showHobbyNames)}
+        ${renderToggle("showHobbyDescriptions", "Show hobby descriptions", settings.showHobbyDescriptions)}
+        ${renderToggle("showHobbyImages", "Show hobby images and videos", settings.showHobbyImages)}
+      </div>
     </div>
   `);
 }
 
 function renderCertificationSettings(settings: Settings): string {
   return renderSettingsGroup("Certifications", `
-    ${renderToggle("showCertifications", "Show certifications on the homepage", settings.showCertifications)}
+    ${renderToggle("showCertifications", "Show certifications", settings.showCertifications)}
     <div class="conditional-settings [&[hidden]]:[display:none] [display:grid] [gap:13px]" data-visible-when="showCertifications">
       <label>Certifications section heading<input name="certificationsHeading" value="${escapeHtml(settings.certificationsHeading)}" maxlength="80" /></label>
+      ${renderVisualRadioPicker("certificationsLayout", "Certification layout", [["cards", "Cards"], ["timeline", "Timeline"], ["compact", "Compact"]], settings.certificationsLayout)}
+      <p class="[margin:-4px_0_0] [color:#8f877e] [font-size:10px] [line-height:1.5]">Timeline aligns dates beside each certificate; compact uses a denser list.</p>
       ${renderToggle("showCertificationDates", "Show certification dates", settings.showCertificationDates)}
       ${renderToggle("showCertificationIssuer", "Show certification issuers", settings.showCertificationIssuer)}
       ${renderToggle("showCertificationDescription", "Show certification descriptions", settings.showCertificationDescription)}
@@ -567,14 +611,26 @@ function renderProjectSettings(portfolio: Portfolio): string {
         ["featured-gallery", "Featured gallery"],
         ["all-gallery", "All projects gallery"],
       ], settings.homeProjectDisplay)}
-      ${renderToggle("showProjectDates", "Show project dates", settings.showProjectDates)}
-      ${renderToggle("showProjectTags", "Show project tags", settings.showProjectTags)}
-      ${renderToggle("showProjectBanners", "Show project banner images", settings.showProjectBanners)}
-      ${renderToggle("showProjectLinksOnHomepage", "Show project link buttons on the homepage", settings.showProjectLinksOnHomepage)}
-      ${renderToggle("showProjectVideoOnHover", "Play a project's YouTube preview on hover", settings.showProjectVideoOnHover)}
-      ${renderToggle("projectHoverLift", "Lift project cards slightly on hover", settings.projectHoverLift)}
-      ${renderToggle("projectHoverTint", "Add a tint to project covers on hover", settings.projectHoverTint)}
-      ${renderToggle("showProjectReadButton", "Show the “Read project” button on hover", settings.showProjectReadButton)}
+      <details class="[display:grid] [gap:14px] [padding:12px] [border:1px_solid_var(--line)] [border-radius:8px] [background:#fff]">
+        <summary class="[cursor:pointer] [font-size:11px] [font-weight:600]">Project card display and hover</summary>
+        <p class="[margin:-4px_0_0] [color:#8f877e] [font-size:10px] [line-height:1.5]">Text-on-hover hides the title and summary until hover or keyboard focus. Project details on hover adds the description over the selected card area.</p>
+        <label>Additional project-card effect<select name="cardHoverEffect">${(["none", "zoom", "glow"] as const).map((effect) => `<option value="${effect}" ${settings.cardHoverEffect === effect ? "selected" : ""}>${effect === "zoom" ? "Zoom image" : effect === "glow" ? "Accent glow" : "None"}</option>`).join("")}</select></label>
+        <p class="[margin:-4px_0_0] [color:#8f877e] [font-size:10px] [line-height:1.5]">This controls image zoom or glow. Use the movement and shadow toggles below for those effects.</p>
+        ${renderToggle("showProjectBanners", "Show project banner images", settings.showProjectBanners)}
+        ${renderToggle("showProjectDates", "Show project dates", settings.showProjectDates)}
+        ${renderToggle("showProjectTags", "Show project tags", settings.showProjectTags)}
+        ${renderToggle("showProjectLinksOnHomepage", "Show project link buttons on the homepage", settings.showProjectLinksOnHomepage)}
+        ${renderToggle("projectCardTextOnHover", "Show card text only on hover", settings.projectCardTextOnHover)}
+        ${renderToggle("projectCardShadow", "Show a shadow on project cards", settings.projectCardShadow)}
+        ${renderToggle("projectHoverLift", "Move project cards slightly on hover", settings.projectHoverLift)}
+        ${renderToggle("projectHoverTint", "Tint project covers on hover", settings.projectHoverTint)}
+        ${renderToggle("showProjectHover", "Show project details on hover", settings.showProjectHover)}
+        <div class="conditional-settings [&[hidden]]:[display:none] [display:grid] [gap:13px]" data-visible-when="showProjectHover">
+          <label>Show project details over<select name="projectHoverInfoPosition">${renderSelectOptions(["media", "text"], settings.projectHoverInfoPosition)}</select></label>
+        </div>
+        ${renderToggle("showProjectReadButton", "Show a read-more button on project cards", settings.showProjectReadButton)}
+        ${renderToggle("showProjectVideoOnHover", "Autoplay the project's YouTube preview on hover", settings.showProjectVideoOnHover)}
+      </details>
       <details class="[display:grid] [gap:14px] [padding:12px] [border:1px_solid_var(--line)] [border-radius:8px] [background:#fff]">
         <summary class="[cursor:pointer] [font-size:11px] [font-weight:600]">Featured project layout</summary>
         ${renderVisualRadioPicker("featuredProjectLayout", "Featured project layout", [
@@ -585,7 +641,6 @@ function renderProjectSettings(portfolio: Portfolio): string {
         <label>Text alignment<select name="featuredProjectTextAlignment">${renderSelectOptions(["left", "center", "right"], settings.featuredProjectTextAlignment)}</select></label>
       </details>
       <label>Projects per row<select name="projectColumns">${projectColumns}</select></label>
-      ${renderToggle("showProjectHover", "Show project details in a hover panel", settings.showProjectHover)}
     </div>
   `);
 }
@@ -719,6 +774,8 @@ function renderFooterSettings(settings: Settings): string {
         <input name="footerCreditText" value="${escapeHtml(settings.footerCreditText)}" maxlength="80" placeholder="Made by ..." />
       </label>
     </div>
+    ${renderToggle("showSocialLinksInFooter", "Show social links in footer", settings.showSocialLinksInFooter)}
+    ${renderToggle("showResumeInFooter", "Show resume button in footer", settings.showResumeInFooter)}
     ${renderToggle("showContact", "Show contact link in navigation", settings.showContact)}
   `);
 }
@@ -858,7 +915,6 @@ export function collectSettings(form: HTMLFormElement, settings: Settings): Sett
     homepageAboutSkillDisplay: String(data.get("homepageAboutSkillDisplay") || settings.homepageAboutSkillDisplay) as Settings["homepageAboutSkillDisplay"],
     homepageAboutSkillShowProficiency: data.get("homepageAboutSkillShowProficiency") === "on",
     homepageAboutSkillBubbleColor: String(data.get("homepageAboutSkillBubbleColor") || settings.homepageAboutSkillBubbleColor) as Settings["homepageAboutSkillBubbleColor"],
-    homepageAboutSkillPadding: Number(data.get("homepageAboutSkillPadding") ?? settings.homepageAboutSkillPadding),
     homepageAboutSkillGap: Number(data.get("homepageAboutSkillGap") ?? settings.homepageAboutSkillGap),
     showAboutPageSkills: data.get("showAboutPageSkills") === "on",
     showAboutPageLanguages: data.get("showAboutPageLanguages") === "on",
@@ -907,6 +963,7 @@ export function collectSettings(form: HTMLFormElement, settings: Settings): Sett
     certificationsHeading: String(data.get("certificationsHeading") || settings.certificationsHeading).trim(),
     showCertificationsHeading: Boolean(String(data.get("certificationsHeading") || settings.certificationsHeading).trim()),
     certificationsHeadingAlignment: String(data.get("certificationsHeadingAlignment") || settings.certificationsHeadingAlignment) as TextAlignment,
+    certificationsLayout: String(data.get("certificationsLayout") || settings.certificationsLayout) as Settings["certificationsLayout"],
     showCertificationDates: data.get("showCertificationDates") === "on",
     showCertificationIssuer: data.get("showCertificationIssuer") === "on",
     showCertificationDescription: data.get("showCertificationDescription") === "on",
@@ -916,6 +973,7 @@ export function collectSettings(form: HTMLFormElement, settings: Settings): Sett
     hobbiesHeading: String(data.get("hobbiesHeading") || "").trim(),
     showHobbiesHeading: Boolean(String(data.get("hobbiesHeading") ?? "").trim()),
     hobbiesHeadingAlignment: String(data.get("hobbiesHeadingAlignment") || settings.hobbiesHeadingAlignment) as TextAlignment,
+    hobbiesDescription: String(data.get("hobbiesDescription") || "").trim(),
     hobbiesLayout: String(data.get("hobbiesLayout") || settings.hobbiesLayout) as Settings["hobbiesLayout"],
     showHobbyNames: data.get("showHobbyNames") === "on",
     showHobbyDescriptions: data.get("showHobbyDescriptions") === "on",
@@ -1004,6 +1062,9 @@ export function collectSettings(form: HTMLFormElement, settings: Settings): Sett
     showProjectHover: data.get("showProjectHover") === "on",
     projectHoverLift: data.get("projectHoverLift") === "on",
     projectHoverTint: data.get("projectHoverTint") === "on",
+    projectCardShadow: data.get("projectCardShadow") === "on",
+    projectCardTextOnHover: data.get("projectCardTextOnHover") === "on",
+    projectHoverInfoPosition: String(data.get("projectHoverInfoPosition") || settings.projectHoverInfoPosition) as Settings["projectHoverInfoPosition"],
     showProjectReadButton: data.get("showProjectReadButton") === "on",
     sectionBackgroundMode: String(data.get("sectionBackgroundMode") || settings.sectionBackgroundMode) as Settings["sectionBackgroundMode"],
     showSectionContainers: data.get("sectionBackgroundMode") !== "none",
@@ -1027,6 +1088,16 @@ export function collectSettings(form: HTMLFormElement, settings: Settings): Sett
     nav: String(data.get("nav") || settings.nav) as Settings["nav"],
     navHoverBackground: data.get("navHoverBackground") === "on",
     navHoverColor: String(data.get("navHoverColor") || settings.navHoverColor),
+    buttonBackground: String(data.get("buttonBackground") || settings.buttonBackground),
+    buttonHoverBackground: String(data.get("buttonHoverBackground") || settings.buttonHoverBackground),
+    buttonTextColor: String(data.get("buttonTextColor") || settings.buttonTextColor),
+    buttonHoverTextColor: String(data.get("buttonHoverTextColor") || settings.buttonHoverTextColor),
+    buttonBorderColor: String(data.get("buttonBorderColor") || settings.buttonBorderColor),
+    buttonBorderWidth: Number(data.get("buttonBorderWidth") ?? settings.buttonBorderWidth),
+    buttonPaddingX: Number(data.get("buttonPaddingX") ?? settings.buttonPaddingX),
+    buttonPaddingY: Number(data.get("buttonPaddingY") ?? settings.buttonPaddingY),
+    buttonRadius: Number(data.get("buttonRadius") ?? settings.buttonRadius),
+    buttonBold: data.get("buttonBold") === "on",
   };
 }
 
@@ -1147,12 +1218,6 @@ export function bindSettingsPreview(form: HTMLFormElement, portfolio: Portfolio)
     });
     const backgroundValue = form.querySelector<HTMLInputElement>('input[name="background"]')?.nextElementSibling;
     if (backgroundValue) backgroundValue.textContent = background;
-    const download = form.querySelector<HTMLAnchorElement>("[data-download-background]");
-    if (download) {
-      const image = settings.backgroundImage;
-      download.href = image || "#";
-      download.classList.toggle("hidden", !image);
-    }
     for (const [field, value] of [["profilePicture", settings.profilePicture], ["homepageBanner", settings.homepageBanner], ["backgroundImage", settings.backgroundImage]] as const) {
       form.querySelector<HTMLButtonElement>(`[data-field="${field}"]`)?.classList.toggle("hidden", !value);
     }
@@ -1215,6 +1280,16 @@ function renderPreviewDocument(
     "--accent": colors.accent,
     "--button-bg": colors.button,
     "--button-ink": colors.buttonText,
+    "--portfolio-button-background": settings.buttonBackground,
+    "--portfolio-button-hover-background": settings.buttonHoverBackground,
+    "--portfolio-button-text": settings.buttonTextColor,
+    "--portfolio-button-hover-text": settings.buttonHoverTextColor,
+    "--portfolio-button-border": settings.buttonBorderColor,
+    "--portfolio-button-border-width": `${settings.buttonBorderWidth}px`,
+    "--portfolio-button-padding-x": `${settings.buttonPaddingX}px`,
+    "--portfolio-button-padding-y": `${settings.buttonPaddingY}px`,
+    "--portfolio-button-radius": `${settings.buttonRadius}px`,
+    "--portfolio-button-font-weight": settings.buttonBold ? "700" : "400",
     "--radius": `${settings.radius}px`,
     "--line-style": settings.border === "none" ? "none" : settings.border,
     "--page-image": settings.backgroundImage ? `url("${settings.backgroundImage}")` : "none",
@@ -1256,6 +1331,10 @@ export function syncConditionalSettings(root: ParentNode): void {
       const source = form.elements.namedItem(field);
       if (source instanceof HTMLInputElement && source.type === "checkbox") return source.checked;
       if (source instanceof HTMLSelectElement) return expectedValues ? expectedValues.split(",").includes(source.value) : Boolean(source.value);
+      if (source instanceof RadioNodeList) {
+        const selected = [...source].find((item): item is HTMLInputElement => item instanceof HTMLInputElement && item.checked);
+        return expectedValues ? expectedValues.split(",").includes(selected?.value ?? "") : Boolean(selected);
+      }
       return false;
     });
     group.hidden = !visible;

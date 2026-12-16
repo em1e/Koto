@@ -6,8 +6,9 @@ export function hasAboutContact(settings: Settings): boolean {
 
 export function hasAboutHobbyContent(settings: Settings): boolean {
   if (!settings.showHobbyGalleryOnAboutPage) return false;
+  if (settings.hobbiesDescription.trim()) return true;
   return settings.hobbies.some((hobby) =>
-    (settings.showHobbyImages && hobby.images.length > 0)
+    (settings.showHobbyImages && (hobby.images.length > 0 || hobby.videos.length > 0))
     || (settings.aboutHobbyLayout !== "masonry" && (
       (settings.showHobbyNames && Boolean(hobby.name.trim()))
       || (settings.showHobbyDescriptions && Boolean(hobby.description.trim()))

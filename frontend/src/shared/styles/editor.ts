@@ -322,29 +322,6 @@ export const livePreviewFrameClasses = [
   "live-preview-frame [display:block] [width:100%] [height:min(68dvh,_720px)] [min-height:420px] [border:0] [background:#fff]",
 ].join(" ");
 
-export const backgroundDownloadClasses = [
-  "[width:100%] [&.hidden]:[display:none] [display:inline-flex] [min-height:40px]",
-  "[align-items:center] [justify-content:center] [gap:12px] [padding:0_17px]",
-  "[border:1px_solid_transparent] [border-radius:8px] [font-size:11px] [font-weight:600]",
-  "[text-decoration:none] [cursor:pointer]",
-  "[transition:transform_.16s_ease,_background_.16s_ease] [&:hover]:[transform:translateY(-1px)]",
-  "[&.dark-button]:[width:100%] [&.dark-button]:[justify-content:space-between]",
-  "[&.dark-button]:[color:#fff] [&.dark-button]:[background:#302d29]",
-  "[&.dark-button]:[font-size:10px] [.auth-card_&]:[min-height:42px]",
-  "[.auth-card_&]:[justify-content:center]",
-  "[.button&]:[min-height:34px] [.button&]:[border-color:var(--line)]",
-  "[.button&]:[background:#fff] [.button&]:[color:#5f5a54]",
-  "[.button&:hover]:[border-color:#c9b9ae] [.button&:hover]:[background:#fff]",
-  "[&_span]:[color:#e8a08d]",
-].join(" ");
-
-export const advancedSettingsClasses = [
-  "advanced-settings [border-top:1px_solid_var(--line)] [padding-top:12px]",
-  "[&_>_summary]:[color:#625c55] [&_>_summary]:[font-size:10px] [&_>_summary]:[font-weight:600]",
-  "[&_>_summary]:[cursor:pointer] [&_>_div]:[display:grid] [&_>_div]:[gap:13px]",
-  "[&_>_div]:[padding-top:14px]",
-].join(" ");
-
 export const choiceClasses = [
   "[display:grid] [justify-items:start] [gap:3px] [padding:11px] [border:1px_solid_#e9e3dd]",
   "[border-radius:7px] [background:#fff] [text-align:left] [cursor:pointer]",
@@ -381,8 +358,8 @@ export const layoutChoiceClasses = [
   "[display:grid] [gap:8px] [padding:11px] [border:1px_solid_var(--line)] [border-radius:9px]",
   "[background:#fff] [text-align:left] [cursor:pointer] [&.selected]:[border-color:#b47561]",
   "[&.selected]:[box-shadow:0_0_0_2px_#b475611c] [&_b]:[font-size:11px]",
-  "[&_small]:[color:var(--muted)] [&_small]:[font-size:9px] [&_small]:[line-height:1.5]",
-  "[&_small]:[min-height:28px]",
+  "[&>small]:[color:var(--muted)] [&>small]:[font-size:9px] [&>small]:[line-height:1.5]",
+  "[&>small]:[min-height:28px]",
 ].join(" ");
 
 export const layoutPreviewClasses = [

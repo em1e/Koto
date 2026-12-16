@@ -69,7 +69,6 @@ function renderCategoryRow(category: Category, portfolio: Portfolio, expandedCat
         <div class="${editorStyles.categoryCopyClasses}">
           <h3>${escapeHtml(category.name)}</h3>
           ${category.summary ? `<p>${escapeHtml(category.summary)}</p>` : ""}
-          ${category.description ? `<p class="[margin-top:4px] [font-size:9px]">${escapeHtml(category.description)}</p>` : ""}
           ${renderCategoryTags(category, portfolio)}
         </div>
         <span class="category-count [padding:7px_9px] [border-radius:16px] [background:#f3f4f5] [color:#68717b] [font-size:9px] [white-space:nowrap] max-[520px]:[font-size:8px] max-[520px]:[margin-left:46px]">${renderProjectCount(relatedProjects.length, featuredCount)}</span>
@@ -125,7 +124,6 @@ function renderChildRow(category: Category, portfolio: Portfolio): string {
       <div class="${editorStyles.categoryCopyClasses}">
         <h3>${escapeHtml(category.name)}</h3>
         ${category.summary ? `<p>${escapeHtml(category.summary)}</p>` : ""}
-        ${category.description ? `<p class="[margin-top:4px] [font-size:9px]">${escapeHtml(category.description)}</p>` : ""}
         ${renderCategoryTags(category, portfolio)}
       </div>
       <span class="category-count [padding:7px_9px] [border-radius:16px] [background:#f3f4f5] [color:#68717b] [font-size:9px] [white-space:nowrap] max-[520px]:[font-size:8px] max-[520px]:[margin-left:46px]">${renderProjectCount(relatedProjects.length, featuredCount)}</span>
@@ -146,15 +144,8 @@ function renderCategoryVisual(category: Category): string {
 function renderCategoryProjectGallery(category: Category, projects: Portfolio["projects"]): string {
   if (!projects.length) return "";
   const featuredIds = new Set(category.featuredProjectIds ?? []);
-  const featuredOrder = new Map((category.featuredProjectIds ?? []).map((id, index) => [id, index]));
   const sortedProjects = [...projects].sort((a, b) => {
-    const aOrder = featuredOrder.get(a.id);
-    const bOrder = featuredOrder.get(b.id);
-    if (aOrder !== undefined || bOrder !== undefined) {
-      if (aOrder === undefined) return 1;
-      if (bOrder === undefined) return -1;
-      return aOrder - bOrder;
-    }
+    if (featuredIds.has(a.id) !== featuredIds.has(b.id)) return featuredIds.has(a.id) ? -1 : 1;
     return (b.startDate || b.date).localeCompare(a.startDate || a.date);
   });
 

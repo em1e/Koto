@@ -4,7 +4,6 @@ import { youtubeEmbedUrl, youtubePlayerUrl } from "../../../shared/media";
 import { projectDateLabel } from "../../../shared/project-date";
 import { coverToneClasses, formPlaceholderClasses } from "../../../shared/style-utilities";
 import * as commonStyles from "../../../shared/styles/common";
-import * as buttonStyles from "../../../shared/styles/buttons";
 import * as formStyles from "../../../shared/styles/forms";
 import * as publicStyles from "../../../shared/styles/public";
 
@@ -20,6 +19,7 @@ export function renderFeaturedProject(
     description?: boolean;
     story?: boolean;
     showProjectLinks?: boolean;
+    linkSettings?: Portfolio["settings"];
     layout?: Portfolio["settings"]["featuredProjectLayout"];
     alignment?: Portfolio["settings"]["featuredProjectTextAlignment"];
   } = {},
@@ -45,7 +45,7 @@ export function renderFeaturedProject(
     `
     : "";
   const proof = showStory
-    ? project.proof.map((block) => renderProof(block, details.showProjectLinks === undefined)).join("")
+    ? renderProofBlocks(project.proof, details.showProjectLinks === undefined)
       || `<p class="proof-placeholder [.proof-content_&]:[font-style:italic]">More about this project coming soon.</p>`
     : "";
   const projectLinks = details.showProjectLinks ? renderProjectLinks(project) : "";
@@ -83,17 +83,18 @@ export function renderGalleryCard(project: Project, portfolio: Portfolio, index:
     ? project.proof.find((block) => block.type === "youtube" && youtubeEmbedUrl(block.value))
     : undefined;
   const videoUrl = video ? autoplayYouTubeUrl(video.value) : "";
-  const hoverDescription = portfolio.settings.showProjectHover
-    ? `<span class="${publicStyles.projectHoverDescriptionClasses}">${escapeHtml(project.description)}</span>`
+  const hoverDescriptionTag = portfolio.settings.projectHoverInfoPosition === "text" ? "div" : "span";
+  const hoverDescription = portfolio.settings.showProjectHover && project.description
+    ? `<${hoverDescriptionTag} class="${portfolio.settings.projectHoverInfoPosition === "text" ? "project-hover-description project-hover-description-text" : publicStyles.projectHoverDescriptionClasses}">${escapeHtml(project.description)}</${hoverDescriptionTag}>`
     : "";
   const hoverTint = portfolio.settings.projectHoverTint
     ? `<span class="project-card-tint" aria-hidden="true"></span>`
     : "";
   const readButton = portfolio.settings.showProjectReadButton
-    ? `<small>Read project ↗</small>`
+    ? `<button class="portfolio-button project-read-more" data-action="read-project" data-id="${escapeHtml(project.id)}">Read more</button>`
     : "";
   const description = !portfolio.settings.showProjectHover
-    ? `<span>${escapeHtml(project.description)}</span>`
+    ? `<span class="project-card-description">${escapeHtml(project.description)}</span>`
     : "";
   const dateLabel = projectDateLabel(project, portfolio.settings.projectDateFormat);
   const date = portfolio.settings.showProjectDates && dateLabel
@@ -105,38 +106,77 @@ export function renderGalleryCard(project: Project, portfolio: Portfolio, index:
   const allTags = [...project.tags, ...skillNames].filter((tag, tagIndex, values) => values.indexOf(tag) === tagIndex);
   const tags = portfolio.settings.showProjectTags && allTags.length
     ? `
-      <span class="tag-row [display:flex] [flex-wrap:wrap] [gap:5px] [margin-bottom:13px] [.public-gallery-copy_&]:[margin:0] [.featured-copy_&]:[justify-content:center] [.featured-copy_&]:[margin:13px_0_17px]">
+      <div class="tag-row project-card-tags [display:flex] [flex-wrap:wrap] [gap:5px] [margin-bottom:13px] [.public-gallery-copy_&]:[margin:0] [.featured-copy_&]:[justify-content:center] [.featured-copy_&]:[margin:13px_0_17px]">
         ${allTags.map((tag) => `<span class="${commonStyles.tagClasses}">${escapeHtml(tag)}</span>`).join("")}
-      </span>
+      </div>
     `
+    : "";
+  const homepageLinks = homepage && portfolio.settings.showProjectLinksOnHomepage
+    ? renderProjectButtonAnchors(project.proof)
+    : "";
+  const actions = readButton || homepageLinks
+    ? `<div class="project-card-actions">${readButton}${homepageLinks}</div>`
     : "";
 
   return `
-    <article class="${publicStyles.publicGalleryCardClasses} ${portfolio.settings.projectHoverLift ? "project-hover-lift" : "project-hover-still"}" data-project-card ${videoUrl ? `data-hover-video="${escapeHtml(videoUrl)}"` : ""}>
+    <article class="${publicStyles.publicGalleryCardClasses} ${portfolio.settings.projectHoverLift ? "project-hover-lift" : "project-hover-still"} ${portfolio.settings.projectCardShadow ? "project-card-shadow" : "project-card-no-shadow"} ${portfolio.settings.projectCardTextOnHover ? "project-card-text-on-hover" : ""}" data-project-card ${videoUrl ? `data-hover-video="${escapeHtml(videoUrl)}"` : ""}>
       <button class="project-card-open [display:flex] [flex-direction:column] [align-items:stretch] [width:100%] [padding:0] [border:0] [background:transparent] [color:inherit] [text-align:left] [cursor:pointer]" data-action="read-project" data-id="${escapeHtml(project.id)}">
         <span class="public-gallery-cover ${coverToneClasses(index)} ${publicStyles.publicGalleryCoverClasses}" ${coverStyle}>
           ${hoverTint}
-          ${readButton}
-          ${hoverDescription}
+          ${portfolio.settings.projectHoverInfoPosition === "media" ? hoverDescription : ""}
         </span>
-        <span class="${publicStyles.publicGalleryCopyClasses}">
+        <div class="${publicStyles.publicGalleryCopyClasses} project-card-copy">
           <span class="${commonStyles.projectMetaClasses}">${escapeHtml(categories.join(" · ") || "PROJECT")}${date}</span>
           <b>${escapeHtml(project.title)}</b>
           ${description}
           ${tags}
-        </span>
+          ${portfolio.settings.projectHoverInfoPosition === "text" ? hoverDescription : ""}
+        </div>
       </button>
-      ${homepage && portfolio.settings.showProjectLinksOnHomepage ? renderProjectLinks(project) : ""}
+      ${actions}
     </article>
   `;
 }
 
 function renderProjectLinks(project: Project): string {
-  const links = project.proof.filter((block) => block.type === "button" && block.value && isWebUrl(block.url ?? ""));
+  const links = renderProjectButtonAnchors(project.proof);
+  if (!links) return "";
+  return `<div class="project-link-buttons">${links}</div>`;
+}
+
+function renderProjectButtonAnchors(blocks: ProofBlock[]): string {
+  const links = blocks.filter((block) => block.type === "button" && block.value && isWebUrl(block.url ?? ""));
   if (!links.length) return "";
-  return `<div class="project-link-buttons [display:flex] [flex-wrap:wrap] [gap:7px] [padding:0_14px_14px]">${links.map((block) => `
-    <a class="${buttonStyles.outlineButtonClasses} [font-size:9px]" href="${escapeHtml(block.url!)}" target="_blank" rel="noopener noreferrer">${escapeHtml(block.value)} ↗</a>
-  `).join("")}</div>`;
+  return links.map(renderProjectLinkButton).join("");
+}
+
+function renderProjectLinkButton(block: ProofBlock): string {
+  return `<a class="portfolio-button project-link-button" href="${escapeHtml(block.url!)}" target="_blank" rel="noopener noreferrer">${escapeHtml(block.value)}</a>`;
+}
+
+function renderProofBlocks(
+  blocks: ProofBlock[],
+  showButtons = true,
+  playerOptions?: { autoplay?: boolean; mute?: boolean; controls?: boolean; loop?: boolean },
+): string {
+  const rendered: string[] = [];
+  for (let index = 0; index < blocks.length; index += 1) {
+    const block = blocks[index]!;
+    if (block.type !== "button") {
+      rendered.push(renderProof(block, showButtons, playerOptions));
+      continue;
+    }
+    if (!showButtons) continue;
+    const group: ProofBlock[] = [];
+    while (index < blocks.length && blocks[index]!.type === "button") {
+      group.push(blocks[index]!);
+      index += 1;
+    }
+    index -= 1;
+    const buttons = renderProjectButtonAnchors(group);
+    if (buttons) rendered.push(`<div class="project-link-buttons project-story-link-buttons">${buttons}</div>`);
+  }
+  return rendered.join("");
 }
 
 function isWebUrl(value: string): boolean {
@@ -163,9 +203,10 @@ function renderProjectModal(project: Project, portfolio: Portfolio): string {
   const projectDate = portfolio.settings.showProjectDates
     ? projectDateLabel(project, portfolio.settings.projectDateFormat) || "A PROJECT"
     : "A PROJECT";
-  const proof = project.proof.map((block) =>
-    renderProof(block, true, { autoplay: true, mute: true, controls: false }),
-  ).join("")
+  const linkButtonsAtTop = project.popupLinkButtonPosition === "top";
+  const storyBlocks = linkButtonsAtTop ? project.proof.filter((block) => block.type !== "button") : project.proof;
+  const topLinks = linkButtonsAtTop ? renderProjectLinks(project) : "";
+  const proof = renderProofBlocks(storyBlocks, true, { autoplay: true, mute: true, controls: false })
     || "<p>A story still being written.</p>";
 
   return `
@@ -177,6 +218,7 @@ function renderProjectModal(project: Project, portfolio: Portfolio): string {
           <div class="${commonStyles.eyebrowClasses}">${escapeHtml(projectDate)}</div>
           <h2 id="public-project-title">${escapeHtml(project.title)}</h2>
           <p class="story-intro [.story-modal_&]:[margin-bottom:20px] [.story-modal_&]:[color:var(--muted)] [.story-modal_&]:[font-size:12px] [.story-modal_&]:[line-height:1.7] [.public-site_.story-modal_&]:[color:var(--muted)]">${escapeHtml(project.description)}</p>
+          ${topLinks}
           <div class="${publicStyles.storyBodyClasses}">${proof}</div>
         </div>
       </article>
@@ -192,7 +234,7 @@ function renderProof(
 ): string {
   if (block.type === "button") {
     if (!showButton || !block.value || !isWebUrl(block.url ?? "")) return "";
-    return `<p><a class="${buttonStyles.outlineButtonClasses}" href="${escapeHtml(block.url!)}" target="_blank" rel="noopener noreferrer">${escapeHtml(block.value)} ↗</a></p>`;
+    return renderProjectLinkButton(block);
   }
   if (block.type === "heading") {
     return `<h3>${escapeHtml(block.value)}</h3>`;
@@ -209,7 +251,7 @@ function renderProof(
     const positionY = block.imagePositionY ?? 50;
 
     return `
-      <img class="story-image [width:100%] [max-width:100%] [max-height:none] [display:block] [margin:14px_auto] [border-radius:7px] [.story-modal_&]:[border-radius:var(--radius)]" src="${escapeHtml(block.value)}" alt="" loading="lazy" style="height:${height}px;object-fit:${fit};object-position:${positionX}% ${positionY}%" />
+      <img class="story-image [width:100%] [max-width:100%] [max-height:none] [display:block] [margin:14px_0] [border-radius:7px] [.story-modal_&]:[border-radius:var(--radius)]" src="${escapeHtml(block.value)}" alt="" loading="lazy" style="width:100%;height:${fit === "cover" ? `${height}px` : "auto"};object-fit:${fit};object-position:${positionX}% ${positionY}%" />
     `;
   }
 

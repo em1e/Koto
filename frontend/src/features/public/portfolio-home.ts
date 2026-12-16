@@ -1,5 +1,6 @@
 import type { Category, Experience, Portfolio } from "../../domain/portfolio";
 import { categoryPath, escapeHtml, isCategoryPubliclyVisible } from "../../shared/html";
+import { youtubeEmbedUrl } from "../../shared/media";
 import {
   experienceLayoutClass,
   cardHoverEffectClass,
@@ -61,9 +62,7 @@ export function renderPortfolioHome(portfolio: Portfolio, slug: string): string 
   const certifications = renderCertificationsSection(portfolio);
 
   const featuredIds = new Set(settings.homeFeaturedProjectIds);
-  const featuredOrder = new Map(settings.homeFeaturedProjectIds.map((id, index) => [id, index]));
-  const homeFeatured = latest.filter((project) => featuredIds.has(project.id))
-    .sort((a, b) => (featuredOrder.get(a.id) ?? 0) - (featuredOrder.get(b.id) ?? 0));
+  const homeFeatured = latest.filter((project) => featuredIds.has(project.id));
   const galleryProjects = settings.homeProjectDisplay === "featured-gallery"
     ? homeFeatured
     : settings.homeProjectDisplay === "featured-expanded"
@@ -83,6 +82,7 @@ export function renderPortfolioHome(portfolio: Portfolio, slug: string): string 
             layout: settings.featuredProjectLayout,
             alignment: settings.featuredProjectTextAlignment,
             showProjectLinks: settings.showProjectLinksOnHomepage,
+            linkSettings: settings,
           },
           (project.skillIds ?? []).map((id) => settings.skillCatalog.find((skill) => skill.id === id)?.name).filter((name): name is string => Boolean(name)),
         )).join("")}
@@ -182,7 +182,7 @@ function renderAboutSection(portfolio: Portfolio, profilePicture: string, slug: 
     ? `<div class="about-profile-extras">${socialLinks}${contact}${resume}</div>`
     : "";
   const readMore = hasAboutPage(settings)
-    ? `<a class="about-read-more about-read-more-${settings.aboutReadMoreStyle}" href="/${encodeURIComponent(slug)}/about">Read more about me <span aria-hidden="true">↗</span></a>`
+    ? `<a class="about-read-more about-read-more-${settings.aboutReadMoreStyle} ${settings.aboutReadMoreStyle === "button" ? "portfolio-button" : ""}" href="/${encodeURIComponent(slug)}/about">Read more about me</a>`
     : "";
   const skills = hasSkills
     ? `
@@ -191,14 +191,14 @@ function renderAboutSection(portfolio: Portfolio, profilePicture: string, slug: 
         <div class="${publicStyles.skillsListClasses}">
           ${skillCatalog.map((skill) => settings.homepageAboutSkillDisplay === "proficiency-bars"
             ? `<span class="homepage-skill-proficiency"><b>${escapeHtml(skill.name)}</b>${settings.homepageAboutSkillShowProficiency ? `<small>${skill.proficiency}/5</small>` : ""}<span class="about-skill-meter" role="img" aria-label="${skill.proficiency} out of 5 proficiency"><i style="width:${skill.proficiency * 20}%"></i></span></span>`
-            : `<span class="homepage-skill-bubble">${escapeHtml(skill.name)}</span>`).join("")}
+            : `<span class="homepage-skill-bubble portfolio-button portfolio-skill-button">${escapeHtml(skill.name)}</span>`).join("")}
         </div>
       </div>
     `
     : "";
 
   return `
-    <section class="${publicStyles.aboutSectionClasses} about-text-align-${settings.aboutTextAlignment} homepage-about-layout-${settings.homepageAboutLayout} homepage-about-background-${settings.homepageAboutBackground}" id="about" style="--homepage-about-columns:${settings.homepageAboutColumns};--homepage-about-portrait-width:${settings.homepageAboutPortraitWidth}%;--homepage-about-min-height:${settings.homepageAboutMinHeight}px;--homepage-about-text-height:${settings.homepageAboutTextMaxHeight ? `${settings.homepageAboutTextMaxHeight}px` : "none"};--homepage-about-skill-padding:${settings.homepageAboutSkillPadding}px;--homepage-about-skill-gap:${settings.homepageAboutSkillGap}px">
+    <section class="${publicStyles.aboutSectionClasses} about-text-align-${settings.aboutTextAlignment} homepage-about-layout-${settings.homepageAboutLayout} homepage-about-background-${settings.homepageAboutBackground}" id="about" style="--homepage-about-columns:${settings.homepageAboutColumns};--homepage-about-portrait-width:${settings.homepageAboutPortraitWidth}%;--homepage-about-min-height:${settings.homepageAboutMinHeight}px;--homepage-about-text-height:${settings.homepageAboutTextMaxHeight ? `${settings.homepageAboutTextMaxHeight}px` : "none"};--homepage-about-skill-gap:${settings.homepageAboutSkillGap}px">
       ${aboutHeading}
       <div class="${publicStyles.aboutContentPanelClasses} homepage-about-content">
         ${aboutCopy}
@@ -291,19 +291,31 @@ function renderAboutLanguages(settings: Portfolio["settings"]): string {
 function renderAboutHobbies(settings: Portfolio["settings"]): string {
   if (!hasAboutHobbyContent(settings)) return "";
   const items = settings.hobbies.filter((hobby) =>
-    (settings.showHobbyImages && hobby.images.length > 0)
+    (settings.showHobbyImages && (hobby.images.length > 0 || hobby.videos.length > 0))
     || (settings.aboutHobbyLayout !== "masonry" && (
       (settings.showHobbyNames && Boolean(hobby.name.trim()))
       || (settings.showHobbyDescriptions && Boolean(hobby.description.trim()))
     )),
   );
+  const mediaFor = (hobby: Portfolio["settings"]["hobbies"][number]) => [
+    ...(settings.showHobbyImages ? hobby.images.map((image) => `<img class="[mb:10px] [width:100%] [break-inside:avoid] [border-radius:var(--radius)] [object-fit:cover]" src="${escapeHtml(image)}" alt="${escapeHtml(hobby.name)}" loading="lazy" />`) : []),
+    ...(settings.showHobbyImages ? hobby.videos.map((video) => {
+      const url = youtubeEmbedUrl(video);
+      return url
+        ? `<iframe class="about-hobby-video" src="${escapeHtml(url)}" title="${escapeHtml(hobby.name)} video" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`
+        : "";
+    }) : []),
+  ].filter(Boolean);
   const heading = `<div class="${publicStyles.publicSectionHeadingClasses} ${headingAlignmentClass(settings.globalHeadingAlignment)}"><div><h2>${escapeHtml(settings.hobbiesHeading || "Things I enjoy")}</h2></div></div>`;
   const galleryContent = settings.aboutHobbyLayout === "masonry"
-    ? `<div class="about-hobby-masonry [columns:3_180px] [column-gap:10px]">${items.flatMap((hobby) => hobby.images.map((image) => `<img class="[mb:10px] [width:100%] [break-inside:avoid] [border-radius:var(--radius)] [object-fit:cover]" src="${escapeHtml(image)}" alt="${escapeHtml(hobby.name)}" loading="lazy" />`)).join("")}</div>`
+    ? `<div class="about-hobby-masonry [columns:3_180px] [column-gap:10px]">${items.flatMap(mediaFor).join("")}</div>`
     : settings.aboutHobbyLayout === "compact"
-      ? `<div class="[display:grid] [gap:12px]">${items.map((hobby) => `<article class="[display:flex] [align-items:center] [gap:12px]">${settings.showHobbyImages && hobby.images[0] ? `<img class="[width:64px] [height:64px] [border-radius:8px] [object-fit:cover]" src="${escapeHtml(hobby.images[0])}" alt="${escapeHtml(hobby.name)}" loading="lazy" />` : ""}<div>${settings.showHobbyNames ? `<h3 class="[margin:0] [font-family:var(--serif)] [font-size:16px] [font-weight:500]">${escapeHtml(hobby.name)}</h3>` : ""}${settings.showHobbyDescriptions && hobby.description ? `<p class="[margin:4px_0_0] [color:var(--muted)] [font-size:10px] [line-height:1.6]">${escapeHtml(hobby.description)}</p>` : ""}</div></article>`).join("")}</div>`
-      : `<div class="[display:grid] [grid-template-columns:repeat(auto-fit,_minmax(min(100%,_220px),_1fr))] [gap:14px]">${items.map((hobby) => `<article class="[display:grid] [align-content:start] [gap:8px]">${settings.showHobbyImages && hobby.images.length ? `<div class="[display:grid] [grid-template-columns:repeat(auto-fit,_minmax(70px,_1fr))] [gap:4px]">${hobby.images.map((image) => `<img class="[width:100%] [height:120px] [border-radius:8px] [object-fit:cover]" src="${escapeHtml(image)}" alt="${escapeHtml(hobby.name)}" loading="lazy" />`).join("")}</div>` : ""}${settings.showHobbyNames ? `<h3 class="[margin:0] [font-family:var(--serif)] [font-size:18px] [font-weight:500]">${escapeHtml(hobby.name)}</h3>` : ""}${settings.showHobbyDescriptions && hobby.description ? `<p class="[margin:0] [color:var(--muted)] [font-size:11px] [line-height:1.6]">${escapeHtml(hobby.description)}</p>` : ""}</article>`).join("")}</div>`;
-  return `<section class="about-hobby-gallery ${publicStyles.experiencePublicClasses}" id="hobbies">${heading}<div class="${publicStyles.experienceContentPanelClasses}">${galleryContent}</div></section>`;
+      ? `<div class="[display:grid] [gap:12px]">${items.map((hobby) => `<article class="[display:flex] [align-items:center] [gap:12px]">${settings.showHobbyImages ? mediaFor(hobby)[0] ?? "" : ""}<div>${settings.showHobbyNames ? `<h3 class="[margin:0] [font-family:var(--serif)] [font-size:16px] [font-weight:500]">${escapeHtml(hobby.name)}</h3>` : ""}${settings.showHobbyDescriptions && hobby.description ? `<p class="[margin:4px_0_0] [color:var(--muted)] [font-size:10px] [line-height:1.6]">${escapeHtml(hobby.description)}</p>` : ""}</div></article>`).join("")}</div>`
+      : `<div class="[display:grid] [grid-template-columns:repeat(auto-fit,_minmax(min(100%,_220px),_1fr))] [gap:14px]">${items.map((hobby) => `<article class="[display:grid] [align-content:start] [gap:8px]">${settings.showHobbyImages && (hobby.images.length || hobby.videos.length) ? `<div class="[display:grid] [grid-template-columns:repeat(auto-fit,_minmax(70px,_1fr))] [gap:4px]">${mediaFor(hobby).map((media) => `<div class="about-hobby-media-item">${media}</div>`).join("")}</div>` : ""}${settings.showHobbyNames ? `<h3 class="[margin:0] [font-family:var(--serif)] [font-size:18px] [font-weight:500]">${escapeHtml(hobby.name)}</h3>` : ""}${settings.showHobbyDescriptions && hobby.description ? `<p class="[margin:0] [color:var(--muted)] [font-size:11px] [line-height:1.6]">${escapeHtml(hobby.description)}</p>` : ""}</article>`).join("")}</div>`;
+  const intro = settings.hobbiesDescription.trim()
+    ? `<p class="hobbies-about-description">${escapeHtml(settings.hobbiesDescription)}</p>`
+    : "";
+  return `<section class="about-hobby-gallery ${publicStyles.experiencePublicClasses}" id="hobbies">${heading}<div class="${publicStyles.experienceContentPanelClasses}">${intro}${galleryContent}</div></section>`;
 }
 
 function renderAboutSkills(portfolio: Portfolio, slug: string): string {
@@ -401,18 +413,52 @@ function renderEducationSection(items: Portfolio["settings"]["education"], portf
 
 function renderHobbiesSection(items: Portfolio["settings"]["hobbies"], portfolio: Portfolio): string {
   const { settings } = portfolio;
+  if (settings.hobbiesLayout === "masonry" && !items.some((item) => item.images.length || item.videos.length)) return "";
+  const mediaTiles = (item: Portfolio["settings"]["hobbies"][number], masonry = false): string[] => {
+    const showMedia = settings.showHobbyImages || masonry;
+    if (!showMedia) return [];
+    return [
+      ...item.images.map((image) => `<img class="${masonry ? "hobby-masonry-image" : "hobby-card-image"}" src="${escapeHtml(image)}" alt="${escapeHtml(item.name)}" loading="lazy" />`),
+      ...item.videos.map((video) => {
+        const embedUrl = youtubeEmbedUrl(video);
+        return embedUrl
+          ? `<iframe class="${masonry ? "hobby-masonry-video" : "hobby-card-video"}" src="${escapeHtml(embedUrl)}" title="${escapeHtml(item.name)} video" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`
+          : "";
+      }),
+    ].filter(Boolean);
+  };
+  const renderCardMedia = (item: Portfolio["settings"]["hobbies"][number], height: number) => {
+    const tiles = mediaTiles(item);
+    return tiles.length
+      ? `<div class="hobby-card-media" style="--hobby-media-height:${height}px">${tiles.join("")}</div>`
+      : "";
+  };
+  const masonry = settings.hobbiesLayout === "masonry"
+    ? `<div class="hobby-masonry">${items.flatMap((item) => mediaTiles(item, true).map((tile) => `<div class="hobby-masonry-item">${tile}</div>`)).join("")}</div>`
+    : "";
+  const alternating = settings.hobbiesLayout === "alternating"
+    ? `<div class="hobby-alternating-list">${items.map((item) => {
+      const media = mediaTiles(item)[0] ?? "";
+      return `<article class="hobby-alternating-item ${media ? "has-media" : "text-only"}">${media ? `<div class="hobby-alternating-media">${media}</div>` : ""}<div class="hobby-alternating-copy">${settings.showHobbyNames ? `<h3>${escapeHtml(item.name)}</h3>` : ""}${settings.showHobbyDescriptions && item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}</div></article>`;
+    }).join("")}</div>`
+    : "";
   const layoutClasses = settings.hobbiesLayout === "gallery"
-    ? "[grid-template-columns:repeat(auto-fill,_minmax(min(100%,_260px),_1fr))] [&_img]:[height:190px]"
+    ? "[grid-template-columns:repeat(auto-fill,_minmax(min(100%,_260px),_1fr))]"
     : settings.hobbiesLayout === "compact"
-      ? "[grid-template-columns:repeat(auto-fill,_minmax(min(100%,_170px),_1fr))] [&_img]:[height:75px]"
-      : "[grid-template-columns:repeat(auto-fit,_minmax(min(100%,_190px),_1fr))] [&_img]:[height:125px]";
+      ? "[grid-template-columns:repeat(auto-fill,_minmax(min(100%,_170px),_1fr))]"
+      : "[grid-template-columns:repeat(auto-fit,_minmax(min(100%,_190px),_1fr))]";
+  const cards = settings.hobbiesLayout !== "alternating" && settings.hobbiesLayout !== "masonry"
+    ? `<div class="hobby-card-grid [display:grid] ${layoutClasses} [gap:10px]">${items.map((item) => {
+      const mediaHeight = settings.hobbiesLayout === "gallery" ? 190 : settings.hobbiesLayout === "compact" ? 75 : 125;
+      return `<article class="hobby-card">${renderCardMedia(item, mediaHeight)}${settings.showHobbyNames || (settings.showHobbyDescriptions && item.description) ? `<div class="hobby-card-copy">${settings.showHobbyNames ? `<h3>${escapeHtml(item.name)}</h3>` : ""}${settings.showHobbyDescriptions && item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}</div>` : ""}</article>`;
+    }).join("")}</div>`
+    : "";
   return `
-    <section class="${publicStyles.experiencePublicClasses}" id="hobbies">
+    <section class="hobbies-layout-${settings.hobbiesLayout} ${publicStyles.experiencePublicClasses}" id="hobbies">
       ${settings.showHobbiesHeading && settings.hobbiesHeading.trim() ? `<div class="${publicStyles.publicSectionHeadingClasses} ${headingAlignmentClass(sectionHeadingAlignment(settings, settings.hobbiesHeadingAlignment))}"><div><h2>${escapeHtml(settings.hobbiesHeading)}</h2></div></div>` : ""}
       <div class="${publicStyles.experienceContentPanelClasses}">
-        <div class="[display:grid] ${layoutClasses} [gap:10px]">
-          ${items.map((item) => `<article class="[overflow:hidden] [border:1px_solid_color-mix(in_srgb,_var(--ink)_10%,_transparent)] [border-radius:var(--radius)] [background:color-mix(in_srgb,_var(--surface)_var(--section-container-opacity,_88%),_transparent)]">${settings.showHobbyImages && item.images.length ? `<div class="[display:grid] [grid-template-columns:repeat(auto-fit,_minmax(70px,_1fr))] [gap:3px] [&_img]:[width:100%] [&_img]:[object-fit:cover]">${item.images.map((image) => `<img src="${escapeHtml(image)}" alt="" loading="lazy" />`).join("")}</div>` : ""}<div class="[padding:13px]">${settings.showHobbyNames ? `<h3 class="[margin:0] [font-family:var(--serif)] [font-size:16px] [font-weight:500]">${escapeHtml(item.name)}</h3>` : ""}${settings.showHobbyDescriptions && item.description ? `<p class="[margin:6px_0_0] [color:var(--muted)] [font-size:10px] [line-height:1.6]">${escapeHtml(item.description)}</p>` : ""}${renderSkillNames(item.skillIds, settings)}</div></article>`).join("")}
-        </div>
+        ${settings.hobbiesDescription.trim() ? `<p class="hobbies-about-description">${escapeHtml(settings.hobbiesDescription)}</p>` : ""}
+        ${masonry || alternating || cards}
       </div>
     </section>
   `;
@@ -425,19 +471,23 @@ export function renderCertificationsSection(portfolio: Portfolio, categoryIds?: 
   ).sort((a, b) => b.date.localeCompare(a.date));
   if (!settings.showCertifications || !items.length) return "";
   return `
-    <section class="experience-public ${publicStyles.experiencePublicClasses}" id="${categoryIds ? "category-certifications" : "certifications"}">
-      ${settings.certificationsHeading.trim() ? `<div class="${publicStyles.publicSectionHeadingClasses} ${headingAlignmentClass(sectionHeadingAlignment(settings, settings.certificationsHeadingAlignment))}"><div><h2>${escapeHtml(settings.certificationsHeading)}</h2></div></div>` : ""}
+    <section class="experience-public ${experienceLayoutClass(settings.certificationsLayout)} ${publicStyles.experiencePublicClasses}" id="${categoryIds ? "category-certifications" : "certifications"}">
+      ${settings.showCertificationsHeading && settings.certificationsHeading.trim() ? `<div class="${publicStyles.publicSectionHeadingClasses} ${headingAlignmentClass(sectionHeadingAlignment(settings, settings.certificationsHeadingAlignment))}"><div><h2>${escapeHtml(settings.certificationsHeading)}</h2></div></div>` : ""}
       <div class="${publicStyles.experienceContentPanelClasses}">
-        <div class="[display:grid] [grid-template-columns:repeat(auto-fit,_minmax(min(100%,_240px),_1fr))] [gap:12px]">
+        <div class="experience-timeline [display:grid] [.experience-layout-cards_&]:[grid-template-columns:repeat(auto-fit,_minmax(min(100%,_250px),_1fr))] [.experience-layout-cards_&]:[gap:12px]">
           ${items.map((certification) => `
-            <article class="[display:grid] [align-content:start] [gap:8px] [padding:14px] [border:1px_solid_color-mix(in_srgb,_var(--ink)_10%,_transparent)] [border-radius:var(--radius)] [background:color-mix(in_srgb,_var(--surface)_var(--section-container-opacity,_88%),_transparent)]">
-              <h3 class="[margin:0] [font-family:var(--serif)] [font-size:17px] [font-weight:500]">${escapeHtml(certification.name)}</h3>
-              ${settings.showCertificationIssuer && certification.issuer ? `<p class="[margin:0] [color:var(--muted)] [font-size:11px]">${escapeHtml(certification.issuer)}</p>` : ""}
-              ${settings.showCertificationDates && certification.date ? `<time class="[color:var(--muted)] [font-size:10px]">${escapeHtml(formatPortfolioDate(certification.date, settings.projectDateFormat))}</time>` : ""}
-              ${settings.showCertificationDescription && certification.description ? `<p class="[margin:0] [font-size:11px] [line-height:1.6]">${escapeHtml(certification.description)}</p>` : ""}
-              ${settings.showCertificationImages && certification.evidenceImages.length ? `<div class="[display:flex] [flex-wrap:wrap] [gap:6px] [&_img]:[width:80px] [&_img]:[height:65px] [&_img]:[border-radius:5px] [&_img]:[object-fit:cover]">${certification.evidenceImages.map((image) => `<img src="${escapeHtml(image)}" alt="" loading="lazy" />`).join("")}</div>` : ""}
-              ${certification.evidenceUrl ? `<a href="${escapeHtml(certification.evidenceUrl)}" target="_blank" rel="noopener noreferrer">View evidence ↗</a>` : ""}
-              ${renderSkillNames(certification.skillIds, settings)}
+            <article class="${publicStyles.experiencePublicItemClasses}">
+              <div class="${publicStyles.experiencePublicMetaClasses}">
+                ${settings.showCertificationDates && certification.date ? `<time>${escapeHtml(formatPortfolioDate(certification.date, settings.projectDateFormat))}</time>` : ""}
+              </div>
+              <div>
+                <h3>${escapeHtml(certification.name)}</h3>
+                ${settings.showCertificationIssuer && certification.issuer ? `<p class="experience-organization [margin:0_0_6px] [color:var(--muted)] [font-size:11px]">${escapeHtml(certification.issuer)}</p>` : ""}
+                ${settings.showCertificationDescription && certification.description ? `<p class="${publicStyles.experienceDescriptionClasses}">${escapeHtml(certification.description)}</p>` : ""}
+                ${settings.showCertificationImages && certification.evidenceImages.length ? `<div class="[display:flex] [flex-wrap:wrap] [gap:6px] [&_img]:[width:80px] [&_img]:[height:65px] [&_img]:[border-radius:5px] [&_img]:[object-fit:cover]">${certification.evidenceImages.map((image) => `<img src="${escapeHtml(image)}" alt="" loading="lazy" />`).join("")}</div>` : ""}
+                ${certification.evidenceUrl ? `<a href="${escapeHtml(certification.evidenceUrl)}" target="_blank" rel="noopener noreferrer">View evidence ↗</a>` : ""}
+                ${renderSkillNames(certification.skillIds, settings)}
+              </div>
             </article>
           `).join("")}
         </div>

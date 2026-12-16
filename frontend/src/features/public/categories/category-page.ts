@@ -17,7 +17,7 @@ export function renderCategoryPage(portfolio: Portfolio, slug: string, category:
   const relatedCategoryIds = new Set([category.id, ...children.map((child) => child.id)]);
   const related = portfolio.projects.filter((project) =>
     project.categoryIds.some((id) => relatedCategoryIds.has(id)),
-  );
+  ).sort((a, b) => (b.startDate || b.date).localeCompare(a.startDate || a.date));
   const categoryImages = [
     ...(category.media ?? []),
     ...(portfolio.settings.includeProjectEvidenceInCategoryImages
@@ -111,6 +111,7 @@ export function renderCategoryPage(portfolio: Portfolio, slug: string, category:
               cover: portfolio.settings.showCategoryFeaturedCover,
               description: portfolio.settings.showCategoryFeaturedDescription,
               story: portfolio.settings.showCategoryFeaturedStory,
+              linkSettings: portfolio.settings,
               layout: portfolio.settings.featuredProjectLayout,
               alignment: portfolio.settings.featuredProjectTextAlignment,
             },
