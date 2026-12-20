@@ -5,6 +5,8 @@ import { portfolioFontFamily } from "../../shared/typography";
 import { formPlaceholderClasses, layoutPreviewClasses } from "../../shared/style-utilities";
 import { renderPortfolioHome } from "../public/portfolio-home";
 import { bindPublicProjects } from "../public/projects/project-view";
+import { bindPublicNav } from "../public/shared/public-navigation";
+import { renderProfileSettingsSections } from "./profiles/profile-content";
 import * as buttonStyles from "../../shared/styles/buttons";
 import * as editorStyles from "../../shared/styles/editor";
 import * as formStyles from "../../shared/styles/forms";
@@ -19,6 +21,7 @@ const homepageLayouts = [
 // render the settings form and live portfolio preview
 export function renderSettings(
   portfolio: Portfolio,
+  account: { username: string; email: string },
   previewOpen: boolean,
   previewFullWidth: boolean,
 ): string {
@@ -37,8 +40,12 @@ export function renderSettings(
         <button type="button" class="${editorStyles.previewToggleTabClasses}" data-action="toggle-preview" aria-expanded="${previewOpen}" aria-label="${previewOpen ? "Hide live preview" : "Show live preview"}">${previewOpen ? "Hide Preview" : "Side Preview"}</button>
         <button type="button" class="${editorStyles.previewWidthTabClasses}" data-action="toggle-preview-width" aria-pressed="${previewFullWidth}" aria-label="${previewFullWidth ? "Return to settings and sidebar preview" : "Expand preview to full width"}">${previewFullWidth ? "Side Preview" : "Full Preview"}</button>
         <div class="settings-form ${formPlaceholderClasses} ${editorStyles.settingsFormClasses}">
+          ${renderProfileSettingsSections(portfolio, account)}
           ${renderLookAndFeel(settings, portfolio.appearanceTemplates)}
           ${renderAboutSettings(settings)}
+          ${renderAboutPageSettingsFields(settings)}
+          ${renderResponsiveSettings(settings)}
+          ${renderContactPageSettings(settings)}
           ${renderExperienceSettings(settings)}
           ${renderEducationSettings(settings)}
           ${renderHobbiesSettings(settings)}
@@ -46,7 +53,6 @@ export function renderSettings(
           ${renderProjectSettings(portfolio)}
           ${renderCategorySettings(settings)}
           ${renderFooterSettings(settings)}
-          ${renderPreservedContentFields(settings)}
           <button class="${buttonStyles.saveAppearanceBottomButtonClasses}" type="submit">Save settings</button>
         </div>
         <aside class="preview-card ${previewClass} ${editorStyles.previewCardClasses}" aria-label="Live portfolio preview">
@@ -59,6 +65,41 @@ export function renderSettings(
       </form>
     </section>
   `;
+}
+
+function renderAboutPageSettingsFields(settings: Settings): string {
+  return renderSettingsGroup("About page", `
+        <p class="[margin:0_0_4px] [color:var(--muted)] [font-size:10px] [line-height:1.6]">Choose what appears on your dedicated About page and how it is arranged.</p>
+          ${renderToggle("showAboutPageHeading", "Show page heading", settings.showAboutPageHeading)}
+          <label>Page heading<input name="aboutPageTitle" value="${escapeHtml(settings.aboutPageTitle)}" maxlength="80" /></label>
+          <label>Heading alignment<select name="aboutPageHeadingAlignment">${renderSelectOptions(["left", "center", "right"], settings.aboutPageHeadingAlignment)}</select></label>
+          ${renderToggle("showAboutPageIntroduction", "Show introduction text", settings.showAboutPageIntroduction)}
+          <label>Longer introduction<textarea name="aboutPageText" rows="7" placeholder="Share more about who you are, what inspires your work, or the story behind your portfolio.">${escapeHtml(settings.aboutPageText)}</textarea></label>
+          <label>About page quote<textarea name="aboutPageQuote" rows="3" maxlength="500" placeholder="A short quote that reflects your perspective.">${escapeHtml(settings.aboutPageQuote)}</textarea></label>
+          <label>Quote attribution<input name="aboutPageQuoteAttribution" value="${escapeHtml(settings.aboutPageQuoteAttribution)}" maxlength="100" placeholder="Name or source (optional)" /></label>
+          ${renderToggle("showAboutImageOnAboutPage", "Show profile image", settings.showAboutImageOnAboutPage)}
+          ${renderLayoutPicker("aboutPageLayout", settings.aboutPageLayout, [
+            ["in-containers", "In containers"],
+            ["portrait-left", "Portrait left"],
+            ["portrait-top", "Portrait above"],
+            ["portrait-right", "Portrait right"],
+            ["text-first", "Text first"],
+          ])}
+          <label>Introduction text alignment<select name="aboutTextAlignment">${renderSelectOptions(["left", "center", "right"], settings.aboutTextAlignment)}</select></label>
+          <label>Section heading alignment<select name="aboutPageSectionHeadingAlignment">${renderSelectOptions(["left", "center", "right"], settings.aboutPageSectionHeadingAlignment)}</select></label>
+        ${renderSettingsGroup("Hobbies", `
+          ${renderToggle("showHobbyGalleryOnAboutPage", "Show hobbies", settings.showHobbyGalleryOnAboutPage)}
+          <div class="conditional-settings [&[hidden]]:[display:none] [display:grid] [gap:13px]" data-visible-when="showHobbyGalleryOnAboutPage">
+            <label>Section heading<input name="aboutPageHobbiesHeading" value="${escapeHtml(settings.aboutPageHobbiesHeading)}" maxlength="60" /></label>
+            ${renderVisualRadioPicker("aboutHobbyLayout", "Hobbies layout", [["masonry", "Masonry"], ["cards", "Cards"], ["compact", "Compact"]], settings.aboutHobbyLayout)}
+          </div>
+        `)}
+        ${renderSettingsGroup("Contact and links", `
+          ${renderToggle("showSocialLinksOnAboutPage", "Show social links", settings.showSocialLinksOnAboutPage)}
+          ${renderToggle("showContactOnAboutPage", "Show contact details", settings.showContactOnAboutPage)}
+          ${renderToggle("showResumeOnAboutPage", "Show resume download", settings.showResumeOnAboutPage)}
+        `)}
+      `, true);
 }
 
 // render saved appearance templates
@@ -195,6 +236,7 @@ function renderLookAndFeel(settings: Settings, templates: Portfolio["appearanceT
       </div>
     </label>
     ${backgroundImage}
+    ${renderNavigationSettings(settings)}
     ${renderToggle("showHomepageBanner", "Show homepage banner", settings.showHomepageBanner)}
     ${homepageBanner}
     ${customColors}
@@ -263,11 +305,6 @@ function renderLookAndFeel(settings: Settings, templates: Portfolio["appearanceT
       <input name="radius" type="range" min="0" max="36" value="${settings.radius}" />
     </label>
     <label>Border style<select name="border">${renderSelectOptions(["solid", "dotted", "dashed", "double", "none"], settings.border)}</select></label>
-    <label>Navigation placement<select name="nav">${renderSelectOptions(["top", "left", "right", "bottom"], settings.nav)}</select></label>
-    ${renderToggle("navHoverBackground", "Show a background when hovering over navigation links", settings.navHoverBackground)}
-    <div class="conditional-settings [&[hidden]]:[display:none] [display:grid] [gap:13px]" data-visible-when="navHoverBackground">
-      <label>Navigation hover background<input name="navHoverColor" type="color" value="${escapeHtml(settings.navHoverColor)}" /></label>
-    </div>
     ${renderToggle("useSectionAlignmentOverrides", "Override alignment for individual sections", settings.useSectionAlignmentOverrides)}
     <div class="conditional-settings [&[hidden]]:[display:none] [display:grid] [gap:10px] [padding:10px] [border-top:1px_solid_var(--line)]" data-visible-when="useSectionAlignmentOverrides">
       ${renderAlignmentControl("aboutHeadingAlignment", "About heading", settings.aboutHeadingAlignment)}
@@ -334,11 +371,80 @@ function renderHomepageLayoutChoices(settings: Settings): string {
   `;
 }
 
+function renderNavigationSettings(settings: Settings): string {
+  return renderSettingsGroup("Navbar", `
+    ${renderToggle("navShowHome", "Show Home link", settings.navShowHome)}
+    ${renderToggle("navShowAbout", "Show About link when the section is available", settings.navShowAbout)}
+    ${renderToggle("showContactPage", "Show Contact page link", settings.showContactPage)}
+    ${renderToggle("navShowCategories", "Show category links", settings.navShowCategories)}
+    ${renderToggle("showSubcategoriesInNav", "Show subcategories", settings.showSubcategoriesInNav)}
+    <label>Navigation placement<select name="nav">${renderSelectOptions(["top", "left", "right", "bottom"], settings.nav)}</select></label>
+    ${renderToggle("navHoverBackground", "Show a background when hovering over navigation links", settings.navHoverBackground)}
+    <div class="conditional-settings [&[hidden]]:[display:none] [display:grid] [gap:16px]" data-visible-when="navHoverBackground">
+      <div class="[display:grid] [grid-template-columns:repeat(2,_minmax(0,_1fr))] [gap:12px]">
+        <label>Hover background<input name="navHoverColor" type="color" value="${escapeHtml(settings.navHoverColor)}" /></label>
+        <label>Hover text<input name="navHoverTextColor" type="color" value="${escapeHtml(settings.navHoverTextColor)}" /></label>
+      </div>
+    </div>
+    <label>Link background<select name="navLinkBackground">
+      <option value="transparent" ${settings.navLinkBackground === "transparent" ? "selected" : ""}>Transparent</option>
+      <option value="custom" ${settings.navLinkBackground !== "transparent" ? "selected" : ""}>Custom color</option>
+    </select></label>
+    <div class="conditional-settings [&[hidden]]:[display:none] [display:grid] [gap:14px]" data-visible-when="navLinkBackground:custom">
+      <label>Link background color<input name="navLinkBackgroundColor" type="color" value="${escapeHtml(settings.navLinkBackground === "transparent" ? "#ffffff" : settings.navLinkBackground)}" /></label>
+    </div>
+    <div class="[display:grid] [grid-template-columns:repeat(2,_minmax(0,_1fr))] [gap:12px]">
+      <label>Link text color<input name="navLinkTextColor" type="color" value="${escapeHtml(settings.navLinkTextColor)}" /></label>
+      <label>Navigation font<select name="navFont">${renderSelectOptions(["body", "serif", "mono"], settings.navFont)}</select></label>
+      <label>Link alignment<select name="navAlignment">${renderSelectOptions(["left", "center", "right"], settings.navAlignment)}</select></label>
+      <label class="range-label">Text size <output>${settings.navFontSize}px</output><input name="navFontSize" type="range" min="8" max="24" step="1" value="${settings.navFontSize}" /></label>
+      <label class="range-label">Space between links <output>${settings.navGap}px</output><input name="navGap" type="range" min="0" max="60" step="1" value="${settings.navGap}" /></label>
+      <label class="range-label">Horizontal padding <output>${settings.navLinkPaddingX}px</output><input name="navLinkPaddingX" type="range" min="0" max="30" step="1" value="${settings.navLinkPaddingX}" /></label>
+      <label class="range-label">Vertical padding <output>${settings.navLinkPaddingY}px</output><input name="navLinkPaddingY" type="range" min="0" max="20" step="1" value="${settings.navLinkPaddingY}" /></label>
+      <label class="range-label">Corner radius <output>${settings.navLinkRadius}px</output><input name="navLinkRadius" type="range" min="0" max="30" step="1" value="${settings.navLinkRadius}" /></label>
+    </div>
+    ${renderToggle("showContact", "Show quick email action in navigation", settings.showContact)}
+  `);
+}
+
+function renderContactPageSettings(settings: Settings): string {
+  return renderSettingsGroup("Contact page", `
+    <div class="conditional-settings [&[hidden]]:[display:none] [display:grid] [gap:16px]" data-visible-when="showContactPage">
+      <label>Page heading<input name="contactPageTitle" value="${escapeHtml(settings.contactPageTitle)}" maxlength="80" /></label>
+      <label>Introduction<textarea name="contactPageText" rows="4" maxlength="500" placeholder="Tell visitors what they can contact you about.">${escapeHtml(settings.contactPageText)}</textarea></label>
+      <p class="[margin:0] [color:var(--muted)] [font-size:10px] [line-height:1.6]">Visitors can use a short message form that opens their email app. Your email, phone, location, and social links are managed under Account.</p>
+    </div>
+  `);
+}
+
+function renderResponsiveSettings(settings: Settings): string {
+  return renderSettingsGroup("Responsive layout", `
+    ${renderToggle("flexibleLayout", "Adapt galleries and navigation to the available screen width", settings.flexibleLayout)}
+    <p class="[margin:0] [color:var(--muted)] [font-size:10px] [line-height:1.6]">When enabled, galleries choose readable column counts and navigation reflows on tablets and smaller screens. This overrides the fixed projects-per-row setting.</p>
+  `);
+}
+
 function renderAboutSettings(settings: Settings): string {
   return renderSettingsGroup("About", `
     ${renderHomepageLayoutChoices(settings)}
+    <label>Small introduction line<input name="heroEyebrow" value="${escapeHtml(settings.heroEyebrow)}" maxlength="100" /></label>
+    <label>Homepage title<input name="heroTitle" value="${escapeHtml(settings.heroTitle || settings.title)}" maxlength="80" /></label>
+    <label>Homepage introduction<textarea name="heroDescription" rows="3" maxlength="220">${escapeHtml(settings.heroDescription || settings.subtitle)}</textarea></label>
     ${renderToggle("showAbout", "Show About section on homepage", settings.showAbout)}
-    ${renderSettingDivider("Homepage About section")}
+    <label>About heading<input name="aboutTitle" value="${escapeHtml(settings.aboutTitle)}" maxlength="80" /></label>
+    <label>Short introduction<textarea name="aboutText" rows="4">${escapeHtml(settings.aboutText)}</textarea></label>
+    <label>Quote<textarea name="homepageAboutQuote" rows="3" maxlength="500" placeholder="A short quote for your homepage About section.">${escapeHtml(settings.homepageAboutQuote)}</textarea></label>
+    <label>Quote attribution<input name="homepageAboutQuoteAttribution" value="${escapeHtml(settings.homepageAboutQuoteAttribution)}" maxlength="100" placeholder="Name or source (optional)" /></label>
+    <div class="image-upload-row [display:grid] [grid-template-columns:minmax(0,_1fr)_34px] [align-items:end] [gap:8px] [&_label]:[min-width:0]">
+      <label>Profile picture<input name="profilePictureFile" type="file" accept="image/*" /></label>
+      <input type="checkbox" name="removeProfilePicture" hidden />
+      <button type="button" class="image-clear ${settings.profilePicture ? "" : "hidden"} ${editorStyles.imageClearClasses}" data-action="clear-setting-image" data-field="profilePicture" aria-label="Remove saved profile picture">×</button>
+    </div>
+    <input type="hidden" name="profilePictureStored" value="${escapeHtml(settings.profilePicture)}" />
+    <div data-profile-picture-preview-container class="[display:grid] [gap:8px]">${settings.profilePicture
+      ? `<img data-profile-picture-preview src="${escapeHtml(settings.profilePicture)}" alt="Current profile picture" class="[max-width:180px] [max-height:180px] [border-radius:8px] [object-fit:cover]" />`
+      : `<p data-profile-picture-empty class="[margin:0] [color:var(--muted)] [font-size:10px]">No profile picture uploaded.</p>`}</div>
+    ${renderSettingsGroup("Homepage About section", `
     ${renderLayoutPicker("homepageAboutLayout", settings.homepageAboutLayout, [
       ["in-containers", "In containers"],
       ["portrait-left", "Portrait left"],
@@ -347,7 +453,6 @@ function renderAboutSettings(settings: Settings): string {
       ["text-first", "Text first"],
     ])}
     ${renderToggle("showAboutImage", "Show profile image", settings.showAboutImage)}
-    ${renderToggle("showSkills", "Show skills on homepage", settings.showSkills)}
     <label>Background coverage<select name="homepageAboutBackground">${renderSelectOptions(["text", "section", "none"], settings.homepageAboutBackground)}</select></label>
     ${renderToggle("showSocialLinksInAbout", "Show social links on homepage", settings.showSocialLinksInAbout)}
     ${renderToggle("showContactInAbout", "Show contact details on homepage", settings.showContactInAbout)}
@@ -360,37 +465,7 @@ function renderAboutSettings(settings: Settings): string {
       <label class="range-label">Minimum section height <output>${settings.homepageAboutMinHeight}px</output><input name="homepageAboutMinHeight" type="range" min="0" max="720" step="20" value="${settings.homepageAboutMinHeight}" /></label>
       <label class="range-label">About text height limit <output>${settings.homepageAboutTextMaxHeight ? `${settings.homepageAboutTextMaxHeight}px` : "No limit"}</output><input name="homepageAboutTextMaxHeight" type="range" min="0" max="720" step="20" value="${settings.homepageAboutTextMaxHeight}" /></label>
     </details>
-    ${renderSettingDivider("Homepage skills")}
-    <label>Skill display<select name="homepageAboutSkillDisplay">${renderSelectOptions(["bubbles", "proficiency-bars"], settings.homepageAboutSkillDisplay)}</select></label>
-    <div class="conditional-settings [&[hidden]]:[display:none] [display:grid] [gap:13px]" data-visible-when="homepageAboutSkillDisplay:proficiency-bars">
-      ${renderToggle("homepageAboutSkillShowProficiency", "Show proficiency labels", settings.homepageAboutSkillShowProficiency)}
-    </div>
-    <div class="conditional-settings [&[hidden]]:[display:none] [display:grid] [gap:13px]" data-visible-when="homepageAboutSkillDisplay:bubbles">
-      <label class="range-label">Space between skills <output>${settings.homepageAboutSkillGap}px</output><input name="homepageAboutSkillGap" type="range" min="0" max="24" step="1" value="${settings.homepageAboutSkillGap}" /></label>
-    </div>
-    ${renderSettingDivider("About page")}
-    ${renderToggle("showAboutPageSkills", "Show skills overview on About page", settings.showAboutPageSkills)}
-    ${renderToggle("showAboutPageLanguages", "Show languages on About page", settings.showAboutPageLanguages)}
-    ${renderLayoutPicker("aboutPageLayout", settings.aboutPageLayout, [
-      ["in-containers", "In containers"],
-      ["portrait-left", "Portrait left"],
-      ["portrait-top", "Portrait above"],
-      ["portrait-right", "Portrait right"],
-      ["text-first", "Text first"],
-    ])}
-    <label>About text alignment<select name="aboutTextAlignment">${renderSelectOptions(["left", "center"], settings.aboutTextAlignment)}</select></label>
-    ${renderVisualRadioPicker("aboutSkillLayout", "About page skills layout", [["cards", "Cards"], ["compact", "Compact"]], settings.aboutSkillLayout)}
-    ${renderVisualRadioPicker("aboutLanguageLayout", "About page languages layout", [["cards", "Cards"], ["compact", "Compact"]], settings.aboutLanguageLayout)}
-    ${renderToggle("showHobbyGalleryOnAboutPage", "Show hobbies on About page", settings.showHobbyGalleryOnAboutPage)}
-    <div class="conditional-settings [&[hidden]]:[display:none] [display:grid] [gap:13px]" data-visible-when="showHobbyGalleryOnAboutPage">
-      ${renderVisualRadioPicker("aboutHobbyLayout", "About page hobbies layout", [["masonry", "Masonry"], ["cards", "Cards"], ["compact", "Compact"]], settings.aboutHobbyLayout)}
-    </div>
-    <div class="[display:grid] [gap:8px] [padding:12px] [border:1px_solid_var(--line)] [border-radius:8px] [background:#fff]">
-      <span class="[font-size:10px] [font-weight:600]">About page links and details</span>
-      ${renderToggle("showSocialLinksOnAboutPage", "Show social links on About page", settings.showSocialLinksOnAboutPage)}
-      ${renderToggle("showContactOnAboutPage", "Show contact details on About page", settings.showContactOnAboutPage)}
-      ${renderToggle("showResumeOnAboutPage", "Show resume download on About page", settings.showResumeOnAboutPage)}
-    </div>
+    `)}
   `, false);
 }
 
@@ -461,17 +536,16 @@ function renderVisualLayoutPreview(name: string, value: string): string {
     if (value === "compact") return "<i></i><i></i><i></i>";
     return `<span class="preview-hobby-card"><i></i><b></b></span><span class="preview-hobby-card"><i></i><b></b></span><span class="preview-hobby-card"><i></i><b></b></span>`;
   }
-  if (name === "certificationsLayout" && value === "timeline") {
-    return "<i></i><i></i><i></i><i></i>";
+  if (["experienceLayout", "educationLayout", "certificationsLayout"].includes(name)) {
+    if (value === "timeline") return "<i></i><i></i><i></i><i></i>";
+    if (value === "compact") {
+      return `<span class="preview-compact-entry"><i></i><span><b></b><small></small></span></span><span class="preview-compact-entry"><i></i><span><b></b><small></small></span></span><span class="preview-compact-entry"><i></i><span><b></b><small></small></span></span>`;
+    }
   }
   if (value === "cards" || value === "gallery" || value === "featured-gallery" || value === "all-gallery") {
     return "<i></i><i></i><i></i>";
   }
   return "<i></i><i></i><i></i>";
-}
-
-function renderSettingDivider(label: string): string {
-  return `<div class="setting-topic-divider [display:flex] [align-items:center] [gap:10px] [margin:4px_0] [border-bottom:1px_solid_var(--line)] [padding-bottom:9px]"><span class="[font-size:10px] [font-weight:600] [letter-spacing:.3px]">${label}</span></div>`;
 }
 
 function renderDateFormatControl(settings: Settings): string {
@@ -487,23 +561,6 @@ function renderDateFormatControl(settings: Settings): string {
       ["YYYY", "Year only — YYYY"],
     ].map(([value, label]) => `<option value="${value}" ${settings.projectDateFormat === value ? "selected" : ""}>${label}</option>`).join("")}
   </select></label>`;
-}
-
-function renderPreservedContentFields(settings: Settings): string {
-  const textFields: [string, string][] = [
-    ["heroEyebrow", settings.heroEyebrow],
-    ["heroTitle", settings.heroTitle],
-    ["heroDescription", settings.heroDescription],
-    ["aboutTitle", settings.aboutTitle],
-    ["aboutText", settings.aboutText],
-    ["skillsHeading", settings.skillsHeading],
-    ["profilePictureStored", settings.profilePicture],
-    ["contactCity", settings.contactCity],
-    ["contactPhone", settings.contactPhone],
-  ];
-  return `
-    ${textFields.map(([name, value]) => `<input type="hidden" name="${name}" value="${escapeHtml(value)}" />`).join("")}
-  `;
 }
 
 // render the job experience display options
@@ -669,7 +726,6 @@ function renderCategorySettings(settings: Settings): string {
     </div>
     <details class="[display:grid] [gap:16px] [padding:12px] [border:1px_solid_var(--line)] [border-radius:8px] [background:#fff]">
       <summary class="[cursor:pointer] [font-size:11px] [font-weight:600]">Advanced category options</summary>
-      ${renderToggle("showSubcategoriesInNav", "Show sub-categories in the navigation", settings.showSubcategoriesInNav)}
       ${renderToggle("includeExperienceEvidenceInCategoryImages", "Include job experience evidence in category images", settings.includeExperienceEvidenceInCategoryImages)}
       ${renderToggle("includeProjectEvidenceInCategoryImages", "Include project evidence in category images", settings.includeProjectEvidenceInCategoryImages)}
       ${renderToggle("showCategoryFeaturedCover", "Featured project cover image", settings.showCategoryFeaturedCover)}
@@ -776,7 +832,6 @@ function renderFooterSettings(settings: Settings): string {
     </div>
     ${renderToggle("showSocialLinksInFooter", "Show social links in footer", settings.showSocialLinksInFooter)}
     ${renderToggle("showResumeInFooter", "Show resume button in footer", settings.showResumeInFooter)}
-    ${renderToggle("showContact", "Show contact link in navigation", settings.showContact)}
   `);
 }
 
@@ -869,6 +924,8 @@ function renderFontOptions(selected: Settings["bodyFont"]): string {
 // collect the saved appearance and profile settings from the form
 export function collectSettings(form: HTMLFormElement, settings: Settings): Settings {
   const data = new FormData(form);
+  const checkboxValue = (name: string, fallback: boolean): boolean =>
+    form.querySelector(`[name="${name}"]`) ? data.get(name) === "on" : fallback;
   const selectedFeaturedIds = data.getAll("homeFeaturedProjectIds").map(String);
   const selectedFeaturedIdSet = new Set(selectedFeaturedIds);
   const hasFeaturedProjectControls = form.querySelector('[name="homeFeaturedProjectIds"]') !== null;
@@ -893,6 +950,8 @@ export function collectSettings(form: HTMLFormElement, settings: Settings): Sett
     aboutTitle: String(data.get("aboutTitle") || "").trim(),
     showAboutHeading: Boolean(String(data.get("aboutTitle") ?? "").trim()),
     aboutText: String(data.get("aboutText") || "").trim(),
+    homepageAboutQuote: String(data.get("homepageAboutQuote") ?? "").trim(),
+    homepageAboutQuoteAttribution: String(data.get("homepageAboutQuoteAttribution") ?? "").trim(),
     showHomepageBanner: data.get("showHomepageBanner") === "on",
     homepageBanner: data.get("removeHomepageBanner") === "on" ? "" : String(data.get("homepageBannerStored") || settings.homepageBanner),
     homepageBannerHeight: Number(data.get("homepageBannerHeight") || settings.homepageBannerHeight),
@@ -913,16 +972,24 @@ export function collectSettings(form: HTMLFormElement, settings: Settings): Sett
     homepageAboutMinHeight: Number(data.get("homepageAboutMinHeight") ?? settings.homepageAboutMinHeight),
     homepageAboutTextMaxHeight: Number(data.get("homepageAboutTextMaxHeight") ?? settings.homepageAboutTextMaxHeight),
     homepageAboutSkillDisplay: String(data.get("homepageAboutSkillDisplay") || settings.homepageAboutSkillDisplay) as Settings["homepageAboutSkillDisplay"],
-    homepageAboutSkillShowProficiency: data.get("homepageAboutSkillShowProficiency") === "on",
+    homepageAboutSkillShowProficiency: checkboxValue("homepageAboutSkillShowProficiency", settings.homepageAboutSkillShowProficiency),
     homepageAboutSkillBubbleColor: String(data.get("homepageAboutSkillBubbleColor") || settings.homepageAboutSkillBubbleColor) as Settings["homepageAboutSkillBubbleColor"],
     homepageAboutSkillGap: Number(data.get("homepageAboutSkillGap") ?? settings.homepageAboutSkillGap),
-    showAboutPageSkills: data.get("showAboutPageSkills") === "on",
-    showAboutPageLanguages: data.get("showAboutPageLanguages") === "on",
-    showHobbyGalleryOnAboutPage: data.get("showHobbyGalleryOnAboutPage") === "on",
-    showSkills: data.get("showSkills") === "on",
+    homepageSkillGrouping: String(data.get("homepageSkillGrouping") || settings.homepageSkillGrouping) as Settings["homepageSkillGrouping"],
+    showLanguagesInAbout: checkboxValue("showLanguagesInAbout", settings.showLanguagesInAbout),
+    homepageAboutLanguageLayout: String(data.get("homepageAboutLanguageLayout") || settings.homepageAboutLanguageLayout) as Settings["homepageAboutLanguageLayout"],
+    flexibleLayout: checkboxValue("flexibleLayout", settings.flexibleLayout),
+    showContactPage: checkboxValue("showContactPage", settings.showContactPage),
+    contactPageTitle: String(data.get("contactPageTitle") || settings.contactPageTitle).trim(),
+    contactPageText: String(data.get("contactPageText") || "").trim(),
+    showAboutPageSkills: checkboxValue("showAboutPageSkills", settings.showAboutPageSkills),
+    aboutPageSkillGrouping: String(data.get("aboutPageSkillGrouping") || settings.aboutPageSkillGrouping) as Settings["aboutPageSkillGrouping"],
+    showAboutPageLanguages: checkboxValue("showAboutPageLanguages", settings.showAboutPageLanguages),
+    showHobbyGalleryOnAboutPage: checkboxValue("showHobbyGalleryOnAboutPage", settings.showHobbyGalleryOnAboutPage),
+    showSkills: checkboxValue("showSkills", settings.showSkills),
     skills: settings.skills,
-    skillsHeading: String(data.get("skillsHeading") || "").trim(),
-    showSkillsHeading: Boolean(String(data.get("skillsHeading") ?? "").trim()),
+    skillsHeading: String(data.get("skillsHeading") ?? settings.skillsHeading).trim(),
+    showSkillsHeading: Boolean(String(data.get("skillsHeading") ?? settings.skillsHeading).trim()),
     showCategoryTags: data.get("showCategoryTags") === "on",
     categoryTagsHeading: String(data.get("categoryTagsHeading") || "").trim(),
     showCategoryTagsHeading: Boolean(String(data.get("categoryTagsHeading") ?? "").trim()),
@@ -1016,6 +1083,9 @@ export function collectSettings(form: HTMLFormElement, settings: Settings): Sett
     showCategoryFeaturedTags: data.get("showCategoryFeaturedTags") === "on",
     showCategoryCounts: data.get("showCategoryCounts") === "on",
     showSubcategoriesInNav: data.get("showSubcategoriesInNav") === "on",
+    navShowHome: data.get("navShowHome") === "on",
+    navShowAbout: data.get("navShowAbout") === "on",
+    navShowCategories: data.get("navShowCategories") === "on",
     showContact: data.get("showContact") === "on",
     contactEmail: settings.contactEmail,
     contactCity: String(data.get("contactCity") || settings.contactCity).trim(),
@@ -1044,15 +1114,15 @@ export function collectSettings(form: HTMLFormElement, settings: Settings): Sett
     customSections: settings.customSections,
     socialLinks: settings.socialLinks,
     showSocialLinksInAbout: data.get("showSocialLinksInAbout") === "on",
-    showSocialLinksOnAboutPage: data.get("showSocialLinksOnAboutPage") === "on",
+    showSocialLinksOnAboutPage: checkboxValue("showSocialLinksOnAboutPage", settings.showSocialLinksOnAboutPage),
     showSocialLinksInFooter: data.get("showSocialLinksInFooter") === "on",
     resumePdf: settings.resumePdf,
     resumeLabel: settings.resumeLabel,
     showResumeInAbout: data.get("showResumeInAbout") === "on",
-    showResumeOnAboutPage: data.get("showResumeOnAboutPage") === "on",
+    showResumeOnAboutPage: checkboxValue("showResumeOnAboutPage", settings.showResumeOnAboutPage),
     showResumeInFooter: data.get("showResumeInFooter") === "on",
     showContactInAbout: data.get("showContactInAbout") === "on",
-    showContactOnAboutPage: data.get("showContactOnAboutPage") === "on",
+    showContactOnAboutPage: checkboxValue("showContactOnAboutPage", settings.showContactOnAboutPage),
     backgroundOverlay: Number(data.get("backgroundOverlay") ?? settings.backgroundOverlay),
     backgroundBlur: Number(data.get("backgroundBlur") ?? settings.backgroundBlur),
     cardHoverEffect: String(data.get("cardHoverEffect") || settings.cardHoverEffect) as Settings["cardHoverEffect"],
@@ -1088,6 +1158,18 @@ export function collectSettings(form: HTMLFormElement, settings: Settings): Sett
     nav: String(data.get("nav") || settings.nav) as Settings["nav"],
     navHoverBackground: data.get("navHoverBackground") === "on",
     navHoverColor: String(data.get("navHoverColor") || settings.navHoverColor),
+    navHoverTextColor: String(data.get("navHoverTextColor") || settings.navHoverTextColor),
+    navLinkBackground: String(data.get("navLinkBackground") || settings.navLinkBackground) === "custom"
+      ? String(data.get("navLinkBackgroundColor") || settings.navLinkBackground)
+      : String(data.get("navLinkBackground") || settings.navLinkBackground),
+    navLinkTextColor: String(data.get("navLinkTextColor") || settings.navLinkTextColor),
+    navAlignment: String(data.get("navAlignment") || settings.navAlignment) as Settings["navAlignment"],
+    navFont: String(data.get("navFont") || settings.navFont) as Settings["navFont"],
+    navFontSize: Number(data.get("navFontSize") ?? settings.navFontSize),
+    navGap: Number(data.get("navGap") ?? settings.navGap),
+    navLinkPaddingX: Number(data.get("navLinkPaddingX") ?? settings.navLinkPaddingX),
+    navLinkPaddingY: Number(data.get("navLinkPaddingY") ?? settings.navLinkPaddingY),
+    navLinkRadius: Number(data.get("navLinkRadius") ?? settings.navLinkRadius),
     buttonBackground: String(data.get("buttonBackground") || settings.buttonBackground),
     buttonHoverBackground: String(data.get("buttonHoverBackground") || settings.buttonHoverBackground),
     buttonTextColor: String(data.get("buttonTextColor") || settings.buttonTextColor),
@@ -1098,6 +1180,30 @@ export function collectSettings(form: HTMLFormElement, settings: Settings): Sett
     buttonPaddingY: Number(data.get("buttonPaddingY") ?? settings.buttonPaddingY),
     buttonRadius: Number(data.get("buttonRadius") ?? settings.buttonRadius),
     buttonBold: data.get("buttonBold") === "on",
+  };
+}
+
+export function collectAboutPageSettings(form: HTMLFormElement, settings: Settings): Settings {
+  const data = new FormData(form);
+  return {
+    ...settings,
+    aboutPageTitle: String(data.get("aboutPageTitle") ?? "").trim(),
+    showAboutPageHeading: data.get("showAboutPageHeading") === "on",
+    aboutPageHeadingAlignment: String(data.get("aboutPageHeadingAlignment") || settings.aboutPageHeadingAlignment) as Settings["aboutPageHeadingAlignment"],
+    aboutPageSectionHeadingAlignment: String(data.get("aboutPageSectionHeadingAlignment") || settings.aboutPageSectionHeadingAlignment) as Settings["aboutPageSectionHeadingAlignment"],
+    aboutPageText: String(data.get("aboutPageText") ?? "").trim(),
+    aboutPageQuote: String(data.get("aboutPageQuote") ?? "").trim(),
+    aboutPageQuoteAttribution: String(data.get("aboutPageQuoteAttribution") ?? "").trim(),
+    showAboutPageIntroduction: data.get("showAboutPageIntroduction") === "on",
+    showAboutImageOnAboutPage: data.get("showAboutImageOnAboutPage") === "on",
+    aboutPageLayout: String(data.get("aboutPageLayout") || settings.aboutPageLayout) as Settings["aboutPageLayout"],
+    aboutTextAlignment: String(data.get("aboutTextAlignment") || settings.aboutTextAlignment) as Settings["aboutTextAlignment"],
+    showHobbyGalleryOnAboutPage: data.get("showHobbyGalleryOnAboutPage") === "on",
+    aboutPageHobbiesHeading: String(data.get("aboutPageHobbiesHeading") ?? "").trim(),
+    aboutHobbyLayout: String(data.get("aboutHobbyLayout") || settings.aboutHobbyLayout) as Settings["aboutHobbyLayout"],
+    showSocialLinksOnAboutPage: data.get("showSocialLinksOnAboutPage") === "on",
+    showContactOnAboutPage: data.get("showContactOnAboutPage") === "on",
+    showResumeOnAboutPage: data.get("showResumeOnAboutPage") === "on",
   };
 }
 
@@ -1171,6 +1277,7 @@ export function bindSettingsPreview(form: HTMLFormElement, portfolio: Portfolio)
             ...portfolio,
             settings: collectSettings(form, portfolio.settings),
           }));
+          bindPublicNav(previewDocument.body);
         };
         preview.srcdoc = documentMarkup;
         previewTimer = undefined;

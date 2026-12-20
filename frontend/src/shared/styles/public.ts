@@ -353,6 +353,7 @@ export const experienceDescriptionClasses = [
 
 export const experiencePublicItemClasses = [
   "experience-public-item [.experience-layout-timeline_&:first-child]:[border-top:0]",
+  "[.experience-layout-compact_&:first-child]:[border-top:0]",
   "[display:grid] [grid-template-columns:minmax(130px,_.5fr)_minmax(0,_1.5fr)] [gap:28px]",
   "[padding:18px_0] [border-top:1px_solid_color-mix(in_srgb,_var(--ink)_10%,_transparent)]",
   "[&_h3]:[margin:0_0_4px] [&_h3]:[font-family:var(--serif)] [&_h3]:[font-size:18px]",
@@ -553,8 +554,8 @@ export const contactLinkClasses = [
 const publicHeaderPreviewClasses = [
   "public-header [.live-preview-frame_&]:[min-height:44px]",
   "[.live-preview-frame_&]:[position:relative] [.live-preview-frame_&]:[gap:8px]",
-  "[.live-preview-frame_&]:[padding:0_10px] [.live-preview-frame_&_nav]:[gap:8px]",
-  "[.live-preview-frame_&_nav_a]:[font-size:7px]",
+  "[.live-preview-frame_&]:[padding:0_10px] [.live-preview-frame_&_nav]:[gap:var(--nav-gap,_8px)]",
+  "[.live-preview-frame_&_nav_a]:[font-size:calc(var(--nav-font-size,_12px)_*_.65)]",
 ].join(" ");
 
 const publicHeaderBaseClasses = [
@@ -563,10 +564,15 @@ const publicHeaderBaseClasses = [
   "[border-bottom:1px_solid_color-mix(in_srgb,_var(--ink)_9%,_transparent)]",
   "[background:color-mix(in_srgb,_var(--page-bg)_89%,_white_11%)] [backdrop-filter:blur(15px)]",
   "[&_nav]:[min-width:0] [&_nav]:[flex:1] [&_nav]:[display:flex] [&_nav]:[align-items:center]",
-  "[&_nav]:[justify-content:center] [&_nav]:[gap:23px] [&_nav]:[overflow-x:auto]",
+  "[&_nav]:[justify-content:var(--nav-link-alignment,_center)] [&_nav]:[gap:var(--nav-gap,_23px)] [&_nav]:[overflow-x:auto]",
   "[&_nav]:[margin:auto] [&_nav]:[scrollbar-width:none] [&_nav]:[white-space:nowrap]",
-  "[&_nav_a]:[color:var(--muted)] [&_nav_a]:[font-size:10px] [&_nav_a]:[text-decoration:none]",
+  "[&_nav_a]:[display:inline-flex] [&_nav_a]:[align-items:center] [&_nav_a]:[padding:var(--nav-link-padding-y,_0px)_var(--nav-link-padding-x,_0px)]",
+  "[&_nav_a]:[border-radius:var(--nav-radius,_0px)] [&_nav_a]:[background:var(--nav-link-bg,_transparent)]",
+  "[&_nav_a]:[color:var(--nav-link-text,var(--muted))] [&_nav_a]:[font-family:var(--nav-font-family,var(--font-body))]",
+  "[&_nav_a]:[font-size:var(--nav-font-size,10px)] [&_nav_a]:[text-decoration:none]",
   "[&_nav_a]:[transition:color_.15s_ease] [&_nav_a:hover]:[color:var(--accent)]",
+  "[.nav-hover-background_&_nav_a:hover]:[background:var(--nav-hover-bg)]",
+  "[.nav-hover-background_&_nav_a:hover]:[color:var(--nav-hover-text)]",
 ].join(" ");
 
 const publicHeaderSideNavigationClasses = [
@@ -582,12 +588,12 @@ const publicHeaderSideNavigationClasses = [
   "[.nav-right_&]:[padding:35px_24px]",
   "[.nav-right_&]:[border-right:1px_solid_color-mix(in_srgb,_var(--ink)_10%,_transparent)]",
   "[.nav-right_&]:[border-bottom:0] [.nav-left_&_nav]:[max-height:calc(100vh_-_180px)]",
-  "[.nav-left_&_nav]:[flex:initial] [.nav-left_&_nav]:[align-items:flex-start]",
-  "[.nav-left_&_nav]:[flex-direction:column] [.nav-left_&_nav]:[gap:17px]",
+  "[.nav-left_&_nav]:[flex:initial] [.nav-left_&_nav]:[align-items:var(--nav-link-alignment,_flex-start)]",
+  "[.nav-left_&_nav]:[flex-direction:column] [.nav-left_&_nav]:[gap:var(--nav-gap,_17px)]",
   "[.nav-left_&_nav]:[overflow-y:auto] [.nav-left_&_nav]:[margin:0]",
   "[.nav-left_&_nav]:[white-space:normal] [.nav-right_&_nav]:[max-height:calc(100vh_-_180px)]",
-  "[.nav-right_&_nav]:[flex:initial] [.nav-right_&_nav]:[align-items:flex-start]",
-  "[.nav-right_&_nav]:[flex-direction:column] [.nav-right_&_nav]:[gap:17px]",
+  "[.nav-right_&_nav]:[flex:initial] [.nav-right_&_nav]:[align-items:var(--nav-link-alignment,_flex-start)]",
+  "[.nav-right_&_nav]:[flex-direction:column] [.nav-right_&_nav]:[gap:var(--nav-gap,_17px)]",
   "[.nav-right_&_nav]:[overflow-y:auto] [.nav-right_&_nav]:[margin:0]",
   "[.nav-right_&_nav]:[white-space:normal] [.nav-right_&]:[grid-column:2]",
   "[.nav-right_&]:[border-right:0]",
@@ -603,13 +609,12 @@ const publicHeaderBottomNavigationClasses = [
 
 const publicHeaderResponsiveClasses = [
   "max-[780px]:[min-height:62px] max-[780px]:[gap:13px]",
-  "max-[780px]:[padding:0_22px] max-[780px]:[&_nav]:[gap:13px]",
-  "max-[780px]:[&_nav_a]:[font-size:9px] max-[780px]:[.nav-left_&]:[padding:28px_17px]",
+  "max-[780px]:[padding:0_22px] max-[780px]:[.nav-left_&]:[padding:28px_17px]",
   "max-[780px]:[.nav-right_&]:[padding:28px_17px]",
   "max-[560px]:[min-height:58px] max-[560px]:[gap:9px]",
-  "max-[560px]:[padding:0_14px] max-[560px]:[&_nav]:[gap:9px]",
+  "max-[560px]:[padding:0_14px]",
   "max-[560px]:[&_nav_a]:[max-width:72px] max-[560px]:[&_nav_a]:[overflow:hidden]",
-  "max-[560px]:[&_nav_a]:[font-size:8px] max-[560px]:[&_nav_a]:[text-overflow:ellipsis]",
+  "max-[560px]:[&_nav_a]:[text-overflow:ellipsis]",
   "max-[560px]:[&_nav_a]:[white-space:nowrap] max-[560px]:[.nav-left_&]:[width:100%]",
   "max-[560px]:[.nav-left_&]:[height:auto] max-[560px]:[.nav-left_&]:[min-height:56px]",
   "max-[560px]:[.nav-left_&]:[position:sticky] max-[560px]:[.nav-left_&]:[top:0]",
@@ -627,13 +632,13 @@ const publicHeaderResponsiveClasses = [
   "max-[560px]:[.nav-right_&]:[border-bottom:1px_solid_color-mix(in_srgb,_var(--ink)_10%,_transparent)]",
   "max-[560px]:[.nav-left_&_nav]:[max-height:none] max-[560px]:[.nav-left_&_nav]:[flex:1]",
   "max-[560px]:[.nav-left_&_nav]:[flex-direction:row]",
-  "max-[560px]:[.nav-left_&_nav]:[justify-content:flex-start]",
+  "max-[560px]:[.nav-left_&_nav]:[justify-content:var(--nav-link-alignment,_flex-start)]",
   "max-[560px]:[.nav-left_&_nav]:[gap:8px] max-[560px]:[.nav-left_&_nav]:[overflow-x:auto]",
   "max-[560px]:[.nav-left_&_nav]:[overflow-y:hidden] max-[560px]:[.nav-left_&_nav]:[margin:0]",
   "max-[560px]:[.nav-left_&_nav]:[white-space:nowrap]",
   "max-[560px]:[.nav-right_&_nav]:[max-height:none] max-[560px]:[.nav-right_&_nav]:[flex:1]",
   "max-[560px]:[.nav-right_&_nav]:[flex-direction:row]",
-  "max-[560px]:[.nav-right_&_nav]:[justify-content:flex-start]",
+  "max-[560px]:[.nav-right_&_nav]:[justify-content:var(--nav-link-alignment,_flex-start)]",
   "max-[560px]:[.nav-right_&_nav]:[gap:8px] max-[560px]:[.nav-right_&_nav]:[overflow-x:auto]",
   "max-[560px]:[.nav-right_&_nav]:[overflow-y:hidden] max-[560px]:[.nav-right_&_nav]:[margin:0]",
   "max-[560px]:[.nav-right_&_nav]:[white-space:nowrap]",
@@ -644,9 +649,7 @@ const publicHeaderPreviewOverrides = [
   "[.preview-fullwidth_.live-preview-frame_&]:[min-height:72px]",
   "[.preview-fullwidth_.live-preview-frame_&]:[gap:30px]",
   "[.preview-fullwidth_.live-preview-frame_&]:[padding:0_clamp(22px,_6vw,_92px)]",
-  "[.preview-fullwidth_.live-preview-frame_&_nav]:[gap:24px]",
-  "[.preview-fullwidth_.live-preview-frame_&_nav_a]:[font-size:calc(10px_*_var(--type-scale,_1))]",
-  "[.public-site_&_nav_a]:[font-size:calc(10px_*_var(--type-scale,_1))]",
+  "[.preview-fullwidth_.live-preview-frame_&_nav]:[gap:var(--nav-gap,_24px)]",
 ].join(" ");
 
 export const publicHeaderClasses = [

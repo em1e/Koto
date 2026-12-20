@@ -198,6 +198,52 @@ func TestMutationsRequireOriginAndCSRF(t *testing.T) {
 	}
 }
 
+func TestLogoutEndsAuthenticatedSession(t *testing.T) {
+	_, server := testApp(t)
+	unauthenticatedRequest, _ := http.NewRequest(http.MethodPost, server.URL+"/api/auth/logout", nil)
+	unauthenticatedResponse, err := http.DefaultClient.Do(unauthenticatedRequest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	unauthenticatedResponse.Body.Close()
+	if unauthenticatedResponse.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("unauthenticated logout status = %d, want %d", unauthenticatedResponse.StatusCode, http.StatusUnauthorized)
+	}
+
+	cookie, csrf := loginForTest(t, server, "mie", "mie-test-password-2026")
+	request, _ := http.NewRequest(http.MethodPost, server.URL+"/api/auth/logout", nil)
+	request.AddCookie(cookie)
+	request.Header.Set("Origin", server.URL)
+	request.Header.Set("X-CSRF-Token", csrf)
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("logout status = %d, want %d", response.StatusCode, http.StatusNoContent)
+	}
+	cookies := response.Cookies()
+	if len(cookies) == 0 {
+		t.Fatal("logout did not set a cookie-clearing response")
+	}
+	clearedCookie := cookies[0]
+	if clearedCookie.Name != sessionCookieName || clearedCookie.MaxAge != -1 {
+		t.Fatalf("logout did not clear the session cookie: %#v", clearedCookie)
+	}
+
+	request, _ = http.NewRequest(http.MethodGet, server.URL+"/api/portfolio", nil)
+	request.AddCookie(cookie)
+	response, err = http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("portfolio status after logout = %d, want %d", response.StatusCode, http.StatusUnauthorized)
+	}
+}
+
 func TestLoginRateLimit(t *testing.T) {
 	limiter := &loginRateLimiter{attempts: make(map[string][]time.Time)}
 	now := time.Now()

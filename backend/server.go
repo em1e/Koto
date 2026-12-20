@@ -138,7 +138,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("GET /api/health", a.handleHealth)
 	mux.HandleFunc("GET /api/session", a.handleSession)
 	mux.HandleFunc("POST /api/auth/login", a.handleLogin)
-	mux.HandleFunc("POST /api/auth/logout", a.handleLogout)
+	mux.HandleFunc("POST /api/auth/logout", a.requireAuth(a.handleLogout))
 	mux.HandleFunc("GET /api/portfolio", a.requireAuth(a.handleGetOwnPortfolio))
 	mux.HandleFunc("PUT /api/portfolio", a.requireAuth(a.handleSaveOwnPortfolio))
 	mux.HandleFunc("GET /api/portfolios/{username}", a.handleGetPublicPortfolio)

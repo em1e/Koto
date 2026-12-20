@@ -4,6 +4,18 @@ import * as commonStyles from "../../../shared/styles/common";
 import * as publicStyles from "../../../shared/styles/public";
 import { hasAboutPage } from "./about-page";
 
+export function bindPublicNav(root: HTMLElement): void {
+  root.querySelectorAll<HTMLButtonElement>(".public-nav-toggle").forEach((toggle) => {
+    toggle.addEventListener("click", () => {
+      const header = toggle.closest<HTMLElement>(".public-header");
+      if (!header) return;
+      const open = header.classList.toggle("nav-open");
+      toggle.setAttribute("aria-expanded", String(open));
+      toggle.setAttribute("aria-label", open ? "Close navigation menu" : "Open navigation menu");
+    });
+  });
+}
+
 // render the portfolio navigation and its links.
 export function renderPublicNav(portfolio: Portfolio, slug: string): string {
   const roots = portfolio.categories.filter((category) =>
@@ -11,14 +23,30 @@ export function renderPublicNav(portfolio: Portfolio, slug: string): string {
   );
   const settings = portfolio.settings;
   const navHoverColor = /^#[\da-f]{6}$/i.test(settings.navHoverColor) ? settings.navHoverColor : "#f0ece7";
+  const navHoverTextColor = /^#[\da-f]{6}$/i.test(settings.navHoverTextColor) ? settings.navHoverTextColor : "#292722";
+  const navLinkTextColor = /^#[\da-f]{6}$/i.test(settings.navLinkTextColor) ? settings.navLinkTextColor : "var(--ink)";
+  const navLinkBackground = settings.navLinkBackground === "transparent" || /^#[\da-f]{6}$/i.test(settings.navLinkBackground)
+    ? settings.navLinkBackground
+    : "transparent";
+  const navAlignment = settings.navAlignment === "left" ? "flex-start" : settings.navAlignment === "right" ? "flex-end" : "center";
+  const navFontFamily = settings.navFont === "serif"
+    ? "var(--serif)"
+    : settings.navFont === "mono"
+      ? "ui-monospace, SFMono-Regular, Menlo, monospace"
+      : "var(--font-body)";
   const children = settings.showSubcategoriesInNav
     ? portfolio.categories.filter((category) =>
       category.parentId && isCategoryPubliclyVisible(category, portfolio.categories),
     )
     : [];
   const aboutPageAvailable = hasAboutPage(settings);
-  const aboutLink = aboutPageAvailable || settings.showAbout || settings.showSkills
+  const aboutLink = settings.navShowAbout && (aboutPageAvailable || settings.showAbout || settings.showSkills
+    || (settings.showLanguagesInAbout && settings.languages.length > 0)
+  )
     ? `<a href="/${encodeURIComponent(slug)}${aboutPageAvailable ? "/about" : "#about"}">About</a>`
+    : "";
+  const contactPageLink = settings.showContactPage
+    ? `<a href="/${encodeURIComponent(slug)}/contact">Contact</a>`
     : "";
   const contactHref = settings.contactEmail
     ? `mailto:${escapeHtml(settings.contactEmail)}`
@@ -33,27 +61,30 @@ export function renderPublicNav(portfolio: Portfolio, slug: string): string {
     `
     : "";
   const homeUrl = `/${encodeURIComponent(slug)}`;
-  const categoryLinks = roots.map((category) => `
+  const categoryLinks = settings.navShowCategories ? roots.map((category) => `
     <a href="${homeUrl}/${categoryPath(category.id, portfolio.categories)}">
       ${escapeHtml(category.name)}
     </a>
-  `).join("");
-  const childLinks = children.map((category) => `
+  `).join("") : "";
+  const childLinks = settings.navShowCategories ? children.map((category) => `
     <a class="nav-subcategory [opacity:.8]" href="${homeUrl}/${categoryPath(category.id, portfolio.categories)}">
       ${escapeHtml(category.name)}
     </a>
-  `).join("");
+  `).join("") : "";
+  const hasNavigationItems = Boolean(settings.navShowHome || aboutLink || contactPageLink || categoryLinks || childLinks || contactLink);
 
   return `
-    <header class="${publicStyles.publicHeaderClasses} ${settings.navHoverBackground ? "nav-hover-background" : ""}" style="--nav-hover-bg:${navHoverColor}">
+    <header class="${publicStyles.publicHeaderClasses} ${settings.navHoverBackground ? "nav-hover-background" : ""}" style="--nav-hover-bg:${navHoverColor};--nav-hover-text:${navHoverTextColor};--nav-link-bg:${navLinkBackground};--nav-link-text:${navLinkTextColor};--nav-link-alignment:${navAlignment};--nav-font-family:${navFontFamily};--nav-font-size:${settings.navFontSize}px;--nav-gap:${settings.navGap}px;--nav-link-padding-x:${settings.navLinkPaddingX}px;--nav-link-padding-y:${settings.navLinkPaddingY}px;--nav-radius:${settings.navLinkRadius}px">
       <a class="${publicStyles.publicBrandClasses}" href="${homeUrl}">${escapeHtml(settings.title)}</a>
-      <nav aria-label="Portfolio navigation">
-        <a href="${homeUrl}">Home</a>
+      ${hasNavigationItems ? `<button type="button" class="public-nav-toggle" aria-expanded="false" aria-label="Open navigation menu"><span></span><span></span><span></span></button>` : ""}
+      <nav id="portfolio-navigation" aria-label="Portfolio navigation">
+        ${settings.navShowHome ? `<a href="${homeUrl}">Home</a>` : ""}
         ${aboutLink}
+        ${contactPageLink}
         ${categoryLinks}
         ${childLinks}
       </nav>
-      ${contactLink}
+      ${contactLink ? `<div class="public-nav-contact">${contactLink}</div>` : ""}
     </header>
   `;
 }

@@ -17,8 +17,13 @@ export function hasAboutHobbyContent(settings: Settings): boolean {
 }
 
 export function hasAboutPage(settings: Settings): boolean {
-  return Boolean(settings.aboutPageText.trim())
-    || (settings.showAboutPageSkills && settings.skillCatalog.length > 0)
+  return Boolean(settings.showAboutPageIntroduction && settings.aboutPageText.trim())
+    || Boolean(settings.aboutPageQuote.trim())
+    || (settings.showAboutImageOnAboutPage && Boolean(settings.profilePicture))
+    || (settings.showAboutPageSkills && settings.skillCatalog.some((skill) => {
+      const section = settings.skillSections.find((item) => item.id === skill.sectionId);
+      return !section || section.showOnAboutPage;
+    }))
     || (settings.showAboutPageLanguages && settings.languages.length > 0)
     || hasAboutHobbyContent(settings)
     || (settings.showSocialLinksOnAboutPage && settings.socialLinks.length > 0)

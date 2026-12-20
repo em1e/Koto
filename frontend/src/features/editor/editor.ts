@@ -19,6 +19,7 @@ import {
 import {
   applySettingsValues,
   bindSettingsPreview,
+  collectAboutPageSettings,
   collectSettings,
   renderSettings,
   syncConditionalSettings,
@@ -37,19 +38,22 @@ import {
 import { renderProjects } from "./projects";
 import { collectProfileEntry, renderProfileEntryModal, renderProfileTab } from "./profiles/profile-editor";
 import {
+  collectLanguagesContent,
   collectProfileContent,
+  collectSkillsContent,
   renderNewCustomSection,
   renderNewLanguage,
   renderNewSkill,
   renderNewSkillSection,
-  renderProfileContentTab,
+  renderSkillsTab,
+  renderLanguagesTab,
 } from "./profiles/profile-content";
 import { slugify } from "../../shared/html";
 import * as buttonStyles from "../../shared/styles/buttons";
 import * as commonStyles from "../../shared/styles/common";
 import * as editorStyles from "../../shared/styles/editor";
 
-type EditorTab = "projects" | "categories" | "experience" | "education" | "hobbies" | "certifications" | "profile" | "settings" | "templates";
+type EditorTab = "projects" | "categories" | "experience" | "education" | "hobbies" | "certifications" | "skills" | "languages" | "settings" | "templates";
 
 const imagePositionFieldByInput: Record<string, string> = {
   coverFile: "coverPositionX",
@@ -87,7 +91,8 @@ export function startEditor(
       ["education", "Education", portfolio.settings.education.length],
       ["hobbies", "Hobbies", portfolio.settings.hobbies.length],
       ["certifications", "Certifications", portfolio.settings.certifications.length],
-      ["profile", "Profile", null],
+      ["skills", "Skills", null],
+      ["languages", "Languages", null],
       ["settings", "Settings", null],
       ["templates", "Project templates", null],
     ] as const;
@@ -148,10 +153,11 @@ export function startEditor(
     if (activeTab === "experience" || activeTab === "education" || activeTab === "hobbies" || activeTab === "certifications") {
       return renderProfileTab(activeTab, portfolio);
     }
-    if (activeTab === "profile") return renderProfileContentTab(portfolio, account);
+    if (activeTab === "skills") return renderSkillsTab(portfolio.settings);
+    if (activeTab === "languages") return renderLanguagesTab(portfolio.settings);
     if (activeTab === "settings") {
       const previewOpen = previewPreference ?? window.matchMedia("(min-width: 1100px)").matches;
-      return renderSettings(portfolio, previewOpen, previewFullWidth);
+      return renderSettings(portfolio, account, previewOpen, previewFullWidth);
     }
     return renderProjectTemplates(portfolio);
   }
@@ -259,6 +265,15 @@ export function startEditor(
     });
   }
 
+  function refreshSkillOrderControls(form: HTMLFormElement): void {
+    const entries = [...form.querySelectorAll<HTMLElement>(".skill-entry")];
+    entries.forEach((entry, index) => {
+      const buttons = entry.querySelectorAll<HTMLButtonElement>('[data-action="move-skill"]');
+      if (buttons[0]) buttons[0].disabled = index === 0;
+      if (buttons[1]) buttons[1].disabled = index === entries.length - 1;
+    });
+  }
+
   let draggedSectionId: string | null = null;
 
   function showProfileEntryModal(tab: "experience" | "education" | "hobbies" | "certifications", id?: string): void {
@@ -280,7 +295,7 @@ export function startEditor(
   }
 
   // run the action selected from an editor control
-  function handleAction(action: string, button: HTMLElement): void {
+  async function handleAction(action: string, button: HTMLElement): Promise<void> {
     if (action === "clear-resume") {
       const form = button.closest<HTMLFormElement>("form");
       const stored = form?.querySelector<HTMLInputElement>('[name="resumePdfStored"]');
@@ -330,32 +345,50 @@ export function startEditor(
       button.setAttribute("aria-expanded", String(expanded));
       button.textContent = expanded ? "Hide sub-categories" : `View sub-categories (${list?.children.length ?? 0})`;
     } else if (action === "add-custom-section") {
-      const list = button.closest<HTMLFormElement>('[data-form="profile"]')?.querySelector<HTMLElement>(".custom-section-list");
+      const list = button.closest<HTMLFormElement>('[data-form="settings"]')?.querySelector<HTMLElement>(".custom-section-list");
       if (!list) return;
       list.insertAdjacentHTML("beforeend", renderNewCustomSection());
       list.lastElementChild?.querySelector<HTMLInputElement>('[data-field="title"]')?.focus();
     } else if (action === "remove-custom-section") {
       button.closest<HTMLElement>(".custom-section-entry")?.remove();
     } else if (action === "add-skill") {
-      const list = button.closest<HTMLFormElement>('[data-form="profile"]')?.querySelector<HTMLElement>(".skill-catalog-list");
+      const list = button.closest<HTMLFormElement>('[data-form="skills"]')?.querySelector<HTMLElement>(".skill-catalog-list");
       if (!list) return;
-      list.insertAdjacentHTML("beforeend", renderNewSkill(portfolio.settings.skillSections));
+      const currentCount = list.querySelectorAll(".skill-entry").length;
+      list.insertAdjacentHTML("beforeend", renderNewSkill(portfolio.settings.skillSections, currentCount, currentCount + 1));
+      const form = button.closest<HTMLFormElement>('[data-form="skills"]');
+      if (form) refreshSkillOrderControls(form);
       list.lastElementChild?.querySelector<HTMLInputElement>('[name="skillName"]')?.focus();
+    } else if (action === "move-skill") {
+      const form = button.closest<HTMLFormElement>('[data-form="skills"]');
+      const list = button.closest<HTMLElement>(".skill-catalog-list");
+      const entry = button.closest<HTMLElement>(".skill-entry");
+      if (!form || !list || !entry) return;
+      const siblings = [...list.children];
+      const index = siblings.indexOf(entry);
+      const target = button.dataset.direction === "up" ? siblings[index - 1] : siblings[index + 1];
+      if (!target) return;
+      if (button.dataset.direction === "up") list.insertBefore(entry, target);
+      else list.insertBefore(target, entry);
+      refreshSkillOrderControls(form);
+      form.dispatchEvent(new Event("input", { bubbles: true }));
     } else if (action === "remove-skill") {
+      const form = button.closest<HTMLFormElement>('[data-form="skills"]');
       button.closest<HTMLElement>(".skill-entry")?.remove();
+      if (form) refreshSkillOrderControls(form);
     } else if (action === "add-skill-section") {
-      const form = button.closest<HTMLFormElement>('[data-form="profile"]');
+      const form = button.closest<HTMLFormElement>('[data-form="skills"]');
       const list = form?.querySelector<HTMLElement>(".skill-sections-list");
       if (!list) return;
       list.insertAdjacentHTML("beforeend", renderNewSkillSection());
       list.lastElementChild?.querySelector<HTMLInputElement>('[name="skillSectionName"]')?.focus();
       if (form) refreshSkillSectionOptions(form);
     } else if (action === "remove-skill-section") {
-      const form = button.closest<HTMLFormElement>('[data-form="profile"]');
+      const form = button.closest<HTMLFormElement>('[data-form="skills"]');
       button.closest<HTMLElement>(".skill-section-entry")?.remove();
       if (form) refreshSkillSectionOptions(form);
     } else if (action === "add-language") {
-      const list = button.closest<HTMLFormElement>('[data-form="profile"]')?.querySelector<HTMLElement>(".language-list");
+      const list = button.closest<HTMLFormElement>('[data-form="languages"]')?.querySelector<HTMLElement>(".language-list");
       if (!list) return;
       list.insertAdjacentHTML("beforeend", renderNewLanguage());
       list.lastElementChild?.querySelector<HTMLInputElement>('[name="languageName"]')?.focus();
@@ -430,34 +463,34 @@ export function startEditor(
       if (!form) return;
       const name = window.prompt("Name this theme");
       if (!name?.trim()) return;
-      const settings = collectSettings(form, portfolio.settings);
-      portfolio.settings = settings;
+      if (!await saveSettingsBeforeTemplateAction(form)) return;
+      const settings = portfolio.settings;
       portfolio.appearanceTemplates.push({
         id: newId(),
         name: name.trim().slice(0, 60),
         settings: structuredClone(settings),
       });
-      persist();
+      await persistAndWait();
     } else if (action === "duplicate-appearance-template") {
       const source = portfolio.appearanceTemplates.find((item) => item.id === button.dataset.id);
       const form = app.querySelector<HTMLFormElement>('[data-form="settings"]');
       if (!source || !form) return;
       const name = window.prompt("Name the duplicated theme", `${source.name} copy`);
       if (!name?.trim()) return;
-      portfolio.settings = collectSettings(form, portfolio.settings);
+      if (!await saveSettingsBeforeTemplateAction(form)) return;
       portfolio.appearanceTemplates.push({
         id: newId(),
         name: name.trim().slice(0, 60),
         settings: structuredClone(source.settings),
       });
-      persist();
+      await persistAndWait();
     } else if (action === "overwrite-appearance-template") {
       const template = portfolio.appearanceTemplates.find((item) => item.id === button.dataset.id);
       const form = app.querySelector<HTMLFormElement>('[data-form="settings"]');
       if (!template || !form || !window.confirm(`Overwrite "${template.name}" with the current settings?`)) return;
-      portfolio.settings = collectSettings(form, portfolio.settings);
+      if (!await saveSettingsBeforeTemplateAction(form)) return;
       template.settings = structuredClone(portfolio.settings);
-      persist();
+      await persistAndWait();
     } else if (action === "apply-appearance-template") {
       const template = portfolio.appearanceTemplates.find((item) => item.id === button.dataset.id);
       const form = app.querySelector<HTMLFormElement>('[data-form="settings"]');
@@ -596,7 +629,7 @@ export function startEditor(
   app.addEventListener("input", (event) => {
     const target = event.target;
     if (target instanceof HTMLInputElement && target.name === "skillSectionName") {
-      const form = target.closest<HTMLFormElement>('[data-form="profile"]');
+      const form = target.closest<HTMLFormElement>('[data-form="skills"]');
       if (form) refreshSkillSectionOptions(form);
     }
     if (!(target instanceof HTMLInputElement) || target.name !== "profileUsername") return;
@@ -704,6 +737,72 @@ export function startEditor(
     preview.style.backgroundImage = `url("${objectUrl}")`;
   });
 
+  async function saveSettingsFormValues(form: HTMLFormElement): Promise<boolean> {
+    const desiredUsername = form.querySelector<HTMLInputElement>('[name="profileUsername"]')?.value.trim() ?? account.username;
+    const desiredEmail = form.querySelector<HTMLInputElement>('[name="profileEmail"]')?.value.trim() ?? account.email;
+    const currentPassword = form.querySelector<HTMLInputElement>('[name="currentPassword"]')?.value ?? "";
+    const newPassword = form.querySelector<HTMLInputElement>('[name="newPassword"]')?.value ?? "";
+    const confirmNewPassword = form.querySelector<HTMLInputElement>('[name="confirmNewPassword"]')?.value ?? "";
+    if (newPassword && newPassword !== confirmNewPassword) {
+      notify("The new passwords do not match.");
+      return false;
+    }
+    const accountChanged = desiredUsername !== account.username || desiredEmail !== account.email || Boolean(newPassword);
+    if (accountChanged && !currentPassword) {
+      notify("Enter your current password to update account details.");
+      return false;
+    }
+    let settings: Settings;
+    const bannerFile = form.querySelector<HTMLInputElement>('[name="homepageBannerFile"]')?.files?.[0];
+    try {
+      const accountContent = await collectProfileContent(form, portfolio.settings);
+      settings = collectAboutPageSettings(
+        form,
+        collectSettings(form, portfolio.settings),
+      );
+      if (bannerFile) settings.homepageBanner = await compressImageFile(bannerFile);
+      const backgroundFile = form.querySelector<HTMLInputElement>('[name="backgroundImageFile"]')?.files?.[0];
+      if (backgroundFile) settings.backgroundImage = await compressImageFile(backgroundFile);
+      settings = { ...settings, ...accountContent };
+      if (accountChanged) {
+        account = await updateAccount({ username: desiredUsername, email: desiredEmail, currentPassword, newPassword });
+        slug = account.username;
+        history.replaceState(null, "", `/edit/${encodeURIComponent(slug)}`);
+      }
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "The settings could not be saved.");
+      return false;
+    }
+    settings.portfolioPath = account.username;
+    settings.contactEmail = account.email;
+    const validSkillIds = new Set(settings.skillCatalog.map((skill) => skill.id));
+    const retainKnownSkills = (skillIds: string[] | undefined): string[] =>
+      (skillIds ?? []).filter((id) => validSkillIds.has(id));
+    portfolio.projects.forEach((project) => { project.skillIds = retainKnownSkills(project.skillIds); });
+    portfolio.categories.forEach((category) => { category.skillIds = retainKnownSkills(category.skillIds); });
+    settings.experience.forEach((item) => { item.skillIds = retainKnownSkills(item.skillIds); });
+    settings.education.forEach((item) => { item.skillIds = retainKnownSkills(item.skillIds); });
+    settings.certifications.forEach((item) => { item.skillIds = retainKnownSkills(item.skillIds); });
+    portfolio.settings = settings;
+    updateEditorHeader();
+    return true;
+  }
+
+  async function persistAndWait(): Promise<boolean> {
+    persist();
+    await saveQueue;
+    return saveState === "saved";
+  }
+
+  async function saveSettingsBeforeTemplateAction(form: HTMLFormElement): Promise<boolean> {
+    if (!await saveSettingsFormValues(form)) return false;
+    if (!await persistAndWait()) {
+      notify("Save the current settings before changing a theme template.");
+      return false;
+    }
+    return true;
+  }
+
   // save the form that was submitted in the editor.
   async function handleSubmit(event: SubmitEvent): Promise<void> {
     const form = event.target;
@@ -789,60 +888,30 @@ export function startEditor(
         notify(error instanceof Error ? error.message : "The profile images could not be processed.");
         return;
       }
-    } else if (form.dataset.form === "profile") {
-      const desiredUsername = form.querySelector<HTMLInputElement>('[name="profileUsername"]')?.value.trim() ?? account.username;
-      const desiredEmail = form.querySelector<HTMLInputElement>('[name="profileEmail"]')?.value.trim() ?? account.email;
-      const currentPassword = form.querySelector<HTMLInputElement>('[name="currentPassword"]')?.value ?? "";
-      const newPassword = form.querySelector<HTMLInputElement>('[name="newPassword"]')?.value ?? "";
-      const confirmNewPassword = form.querySelector<HTMLInputElement>('[name="confirmNewPassword"]')?.value ?? "";
-      if (newPassword && newPassword !== confirmNewPassword) {
-        notify("The new passwords do not match.");
-        return;
-      }
-      const accountChanged = desiredUsername !== account.username || desiredEmail !== account.email || Boolean(newPassword);
-      if (accountChanged && !currentPassword) {
-        notify("Enter your current password to update account details.");
-        return;
-      }
+    } else if (form.dataset.form === "skills") {
       try {
-        const values = await collectProfileContent(form, portfolio.settings);
-        if (accountChanged) {
-          account = await updateAccount({ username: desiredUsername, email: desiredEmail, currentPassword, newPassword });
-          slug = account.username;
-          history.replaceState(null, "", `/edit/${encodeURIComponent(slug)}`);
-        }
-        portfolio.settings = { ...portfolio.settings, ...values };
-        portfolio.settings.title = form.querySelector<HTMLInputElement>('[name="title"]')?.value.trim() || portfolio.settings.title;
-        portfolio.settings.portfolioPath = account.username;
-        portfolio.settings.contactEmail = account.email;
-        const validSkillIds = new Set(portfolio.settings.skillCatalog.map((skill) => skill.id));
-        const retainKnownSkills = (skillIds: string[] | undefined): string[] =>
-          (skillIds ?? []).filter((id) => validSkillIds.has(id));
-        portfolio.projects.forEach((project) => { project.skillIds = retainKnownSkills(project.skillIds); });
-        portfolio.categories.forEach((category) => { category.skillIds = retainKnownSkills(category.skillIds); });
-        portfolio.settings.experience.forEach((item) => { item.skillIds = retainKnownSkills(item.skillIds); });
-        portfolio.settings.education.forEach((item) => { item.skillIds = retainKnownSkills(item.skillIds); });
-        portfolio.settings.certifications.forEach((item) => { item.skillIds = retainKnownSkills(item.skillIds); });
+        portfolio.settings = { ...portfolio.settings, ...collectSkillsContent(form, portfolio.settings) };
       } catch (error) {
-        notify(error instanceof Error ? error.message : "Profile changes could not be saved.");
+        notify(error instanceof Error ? error.message : "The skills could not be saved.");
+        return;
+      }
+      const validSkillIds = new Set(portfolio.settings.skillCatalog.map((skill) => skill.id));
+      const retainKnownSkills = (skillIds: string[] | undefined): string[] =>
+        (skillIds ?? []).filter((id) => validSkillIds.has(id));
+      portfolio.projects.forEach((project) => { project.skillIds = retainKnownSkills(project.skillIds); });
+      portfolio.categories.forEach((category) => { category.skillIds = retainKnownSkills(category.skillIds); });
+      portfolio.settings.experience.forEach((item) => { item.skillIds = retainKnownSkills(item.skillIds); });
+      portfolio.settings.education.forEach((item) => { item.skillIds = retainKnownSkills(item.skillIds); });
+      portfolio.settings.certifications.forEach((item) => { item.skillIds = retainKnownSkills(item.skillIds); });
+    } else if (form.dataset.form === "languages") {
+      try {
+        portfolio.settings = { ...portfolio.settings, ...collectLanguagesContent(form, portfolio.settings) };
+      } catch (error) {
+        notify(error instanceof Error ? error.message : "The languages could not be saved.");
         return;
       }
     } else if (form.dataset.form === "settings") {
-      portfolio.settings.portfolioPath = account.username;
-      portfolio.settings.contactEmail = account.email;
-      const settings = collectSettings(form, portfolio.settings);
-      settings.portfolioPath = account.username;
-      settings.contactEmail = account.email;
-      const bannerFile = form.querySelector<HTMLInputElement>('[name="homepageBannerFile"]')?.files?.[0];
-      try {
-        if (bannerFile) settings.homepageBanner = await compressImageFile(bannerFile);
-        const backgroundFile = form.querySelector<HTMLInputElement>('[name="backgroundImageFile"]')?.files?.[0];
-        if (backgroundFile) settings.backgroundImage = await compressImageFile(backgroundFile);
-      } catch (error) {
-        notify(error instanceof Error ? error.message : "The settings images could not be processed.");
-        return;
-      }
-      portfolio.settings = settings;
+      if (!await saveSettingsFormValues(form)) return;
     } else if (form.dataset.form === "project-template") {
       const existing = portfolio.projectTemplates.find((item) => item.id === form.dataset.id);
       try {
@@ -867,8 +936,8 @@ export function startEditor(
       else portfolio.projectTemplates.push(template);
     }
     closeModal();
-    const refreshContent = form.dataset.form !== "settings" && form.dataset.form !== "profile";
-    if (form.dataset.form === "settings" || form.dataset.form === "profile") updateEditorHeader();
+    const refreshContent = form.dataset.form !== "settings";
+    if (form.dataset.form === "settings") updateEditorHeader();
     persist(refreshContent);
   }
 
@@ -883,11 +952,9 @@ export function startEditor(
       next?.focus();
       next?.setSelectionRange(position, position);
     });
-    const form = app.querySelector<HTMLFormElement>('[data-form="settings"]');
-    if (form) {
-      syncConditionalSettings(form);
-      bindSettingsPreview(form, portfolio);
-    }
+    app.querySelectorAll<HTMLFormElement>("form").forEach(syncConditionalSettings);
+    const settingsForm = app.querySelector<HTMLFormElement>('[data-form="settings"]');
+    if (settingsForm) bindSettingsPreview(settingsForm, portfolio);
   }
 
   app.addEventListener("click", (event) => {
@@ -1022,7 +1089,11 @@ export function startEditor(
       return;
     }
     const action = target.closest<HTMLElement>("[data-action]");
-    if (action && (!action.classList.contains("modal-backdrop") || target === action)) handleAction(action.dataset.action!, action);
+    if (action && (!action.classList.contains("modal-backdrop") || target === action)) {
+      void handleAction(action.dataset.action!, action).catch((error: unknown) => {
+        notify(error instanceof Error ? error.message : "The editor action could not be completed.");
+      });
+    }
   });
   app.addEventListener("dragstart", (event) => {
     const target = event.target;
@@ -1091,7 +1162,9 @@ export function startEditor(
     const card = event.target.closest<HTMLElement>('[data-action="edit-project"][role="button"]');
     if (!card || event.target !== card) return;
     event.preventDefault();
-    handleAction("edit-project", card);
+    void handleAction("edit-project", card).catch((error: unknown) => {
+      notify(error instanceof Error ? error.message : "The project could not be opened.");
+    });
   });
   app.addEventListener("change", (event) => {
     const target = event.target;

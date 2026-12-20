@@ -134,7 +134,7 @@ export function renderCategoryPage(portfolio: Portfolio, slug: string, category:
     `;
 
   return `
-    <div class="public-site section-background-${portfolio.settings.sectionBackgroundMode} ${cardHoverEffectClass(portfolio.settings.cardHoverEffect)} ${navigationVariantClass(portfolio.settings.nav)} ${navigationLayoutClasses(portfolio.settings.nav)} ${publicStyles.publicSiteClasses}">
+    <div class="public-site ${portfolio.settings.flexibleLayout ? "flexible-layout" : ""} section-background-${portfolio.settings.sectionBackgroundMode} ${cardHoverEffectClass(portfolio.settings.cardHoverEffect)} ${navigationVariantClass(portfolio.settings.nav)} ${navigationLayoutClasses(portfolio.settings.nav)} ${publicStyles.publicSiteClasses}">
       ${renderPublicNav(portfolio, slug)}
       <main class="${publicStyles.publicMainClasses}">
         ${banner}
@@ -167,7 +167,7 @@ export function renderCategoryPage(portfolio: Portfolio, slug: string, category:
 // show a "not found" page within the portfolio's theme
 export function renderNotFound(portfolio: Portfolio, slug: string): string {
   return `
-    <div class="public-site ${cardHoverEffectClass(portfolio.settings.cardHoverEffect)} ${navigationVariantClass(portfolio.settings.nav)} ${navigationLayoutClasses(portfolio.settings.nav)} ${publicStyles.publicSiteClasses}">
+    <div class="public-site ${portfolio.settings.flexibleLayout ? "flexible-layout" : ""} ${cardHoverEffectClass(portfolio.settings.cardHoverEffect)} ${navigationVariantClass(portfolio.settings.nav)} ${navigationLayoutClasses(portfolio.settings.nav)} ${publicStyles.publicSiteClasses}">
       ${renderPublicNav(portfolio, slug)}
       <main class="${publicStyles.publicMainCategoryPageClasses}">
         <h1>Category not found</h1>

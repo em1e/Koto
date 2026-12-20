@@ -112,7 +112,7 @@ export function renderPortfolioHome(portfolio: Portfolio, slug: string): string 
   const homepageSections = [...new Set(sectionOrder)].map((id) => orderedSections[id] ?? "").join("");
 
   return `
-    <div class="public-site section-background-${settings.sectionBackgroundMode} ${cardHoverEffectClass(settings.cardHoverEffect)} ${navigationVariantClass(settings.nav)} ${homepageLayoutClass(settings.homepageLayout)} ${heroAlignmentClass(settings.heroAlignment)} ${navigationLayoutClasses(settings.nav)} ${publicStyles.publicSiteClasses}">
+    <div class="public-site ${settings.flexibleLayout ? "flexible-layout" : ""} section-background-${settings.sectionBackgroundMode} ${cardHoverEffectClass(settings.cardHoverEffect)} ${navigationVariantClass(settings.nav)} ${homepageLayoutClass(settings.homepageLayout)} ${heroAlignmentClass(settings.heroAlignment)} ${navigationLayoutClasses(settings.nav)} ${publicStyles.publicSiteClasses}">
       ${renderPublicNav(portfolio, slug)}
       <main class="${publicStyles.publicMainPortfolioHomeClasses}">
         ${homepageBanner}
@@ -149,15 +149,18 @@ function renderAboutSection(portfolio: Portfolio, profilePicture: string, slug: 
     proficiency: 3,
     sectionId: "",
   }));
-  const hasSkills = settings.showSkills && skillCatalog.length > 0;
+  const homepageSkills = skillCatalog.filter((skill) => {
+    const section = settings.skillSections.find((item) => item.id === skill.sectionId);
+    return !section || section.showOnHomepage;
+  });
+  const hasSkills = settings.showSkills && homepageSkills.length > 0;
   const socialLinks = settings.showSocialLinksInAbout && settings.socialLinks.length
-    ? `<nav class="[display:flex] [flex-wrap:wrap] [gap:8px_14px] [margin-top:16px]" aria-label="Social links">${settings.socialLinks.map((link) => `<a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.platform)}</a>`).join("")}</nav>`
+    ? `<nav class="[display:flex] [flex-wrap:wrap] [gap:8px_14px] [margin-top:16px]" aria-label="Social links">${settings.socialLinks.map((link) => `<a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label || link.platform)}</a>`).join("")}</nav>`
     : "";
   const resume = settings.showResumeInAbout && settings.resumePdf
     ? `<a class="button quiet [display:inline-flex] [margin-top:12px]" href="${escapeHtml(settings.resumePdf)}" download="${escapeHtml(settings.resumeFilename || "resume.pdf")}">${escapeHtml(settings.resumeLabel || "Download resume")}</a>`
     : "";
   const contact = settings.showContactInAbout ? renderAboutContact(settings) : "";
-  if (!settings.showAbout && !hasSkills && !socialLinks && !resume && !contact) return "";
 
   const aboutHeading = settings.showAbout && settings.showAboutHeading && settings.aboutTitle.trim()
     ? `
@@ -174,6 +177,7 @@ function renderAboutSection(portfolio: Portfolio, profilePicture: string, slug: 
         ${profilePicture}
         <div class="${publicStyles.aboutTextClasses}">
           ${settings.aboutText ? `<p>${escapeHtml(settings.aboutText)}</p>` : ""}
+          ${renderPortfolioQuote(settings.homepageAboutQuote, settings.homepageAboutQuoteAttribution)}
         </div>
       </div>
     `
@@ -184,18 +188,40 @@ function renderAboutSection(portfolio: Portfolio, profilePicture: string, slug: 
   const readMore = hasAboutPage(settings)
     ? `<a class="about-read-more about-read-more-${settings.aboutReadMoreStyle} ${settings.aboutReadMoreStyle === "button" ? "portfolio-button" : ""}" href="/${encodeURIComponent(slug)}/about">Read more about me</a>`
     : "";
+  const renderHomepageSkills = (skills: typeof homepageSkills) => {
+    const skillItems = skills.map((skill) => settings.homepageAboutSkillDisplay === "proficiency-bars"
+      ? `<span class="homepage-skill-proficiency"><b>${escapeHtml(skill.name)}</b>${settings.homepageAboutSkillShowProficiency ? `<small>${skill.proficiency}/5</small>` : ""}<span class="about-skill-meter" role="img" aria-label="${skill.proficiency} out of 5 proficiency"><i style="width:${skill.proficiency * 20}%"></i></span></span>`
+      : `<span class="homepage-skill-bubble portfolio-button portfolio-skill-button">${escapeHtml(skill.name)}</span>`).join("");
+    return `<div class="${publicStyles.skillsListClasses}">${skillItems}</div>`;
+  };
+  const skillGroups = settings.homepageSkillGrouping === "sections"
+    ? [
+      ...settings.skillSections.filter((section) => section.showOnHomepage).map((section) => ({
+        name: section.name,
+        description: section.description,
+        skills: homepageSkills.filter((skill) => skill.sectionId === section.id),
+      })),
+      {
+        name: "Other skills",
+        description: "",
+        skills: homepageSkills.filter((skill) => !settings.skillSections.some((section) => section.id === skill.sectionId)),
+      },
+    ].filter((group) => group.skills.length)
+    : [{ name: "", description: "", skills: homepageSkills }];
   const skills = hasSkills
     ? `
       <div class="skills-section homepage-about-skills homepage-about-skills-${settings.homepageAboutSkillDisplay} skill-bubbles-${settings.homepageAboutSkillBubbleColor} ${headingAlignmentClass(sectionHeadingAlignment(settings, settings.skillsHeadingAlignment))}">
         ${settings.skillsHeading.trim() ? `<span class="${commonStyles.eyebrowClasses}">${escapeHtml(settings.skillsHeading)}</span>` : ""}
-        <div class="${publicStyles.skillsListClasses}">
-          ${skillCatalog.map((skill) => settings.homepageAboutSkillDisplay === "proficiency-bars"
-            ? `<span class="homepage-skill-proficiency"><b>${escapeHtml(skill.name)}</b>${settings.homepageAboutSkillShowProficiency ? `<small>${skill.proficiency}/5</small>` : ""}<span class="about-skill-meter" role="img" aria-label="${skill.proficiency} out of 5 proficiency"><i style="width:${skill.proficiency * 20}%"></i></span></span>`
-            : `<span class="homepage-skill-bubble portfolio-button portfolio-skill-button">${escapeHtml(skill.name)}</span>`).join("")}
-        </div>
+        ${skillGroups.map((group) => settings.homepageSkillGrouping === "sections"
+          ? `<section class="homepage-skill-group"><div class="homepage-skill-group-heading"><h3>${escapeHtml(group.name || "Other skills")}</h3>${group.description ? `<p>${escapeHtml(group.description)}</p>` : ""}</div>${renderHomepageSkills(group.skills)}</section>`
+          : renderHomepageSkills(group.skills)).join("")}
       </div>
     `
     : "";
+  const homepageLanguages = settings.showLanguagesInAbout && settings.languages.length
+    ? renderHomepageAboutLanguages(settings)
+    : "";
+  if (!settings.showAbout && !hasSkills && !homepageLanguages && !socialLinks && !resume && !contact) return "";
 
   return `
     <section class="${publicStyles.aboutSectionClasses} about-text-align-${settings.aboutTextAlignment} homepage-about-layout-${settings.homepageAboutLayout} homepage-about-background-${settings.homepageAboutBackground}" id="about" style="--homepage-about-columns:${settings.homepageAboutColumns};--homepage-about-portrait-width:${settings.homepageAboutPortraitWidth}%;--homepage-about-min-height:${settings.homepageAboutMinHeight}px;--homepage-about-text-height:${settings.homepageAboutTextMaxHeight ? `${settings.homepageAboutTextMaxHeight}px` : "none"};--homepage-about-skill-gap:${settings.homepageAboutSkillGap}px">
@@ -203,6 +229,7 @@ function renderAboutSection(portfolio: Portfolio, profilePicture: string, slug: 
       <div class="${publicStyles.aboutContentPanelClasses} homepage-about-content">
         ${aboutCopy}
         ${skills}
+        ${homepageLanguages}
         ${profileExtras}
         ${readMore}
       </div>
@@ -213,42 +240,101 @@ function renderAboutSection(portfolio: Portfolio, profilePicture: string, slug: 
 export function renderPortfolioAboutPage(portfolio: Portfolio, slug: string): string {
   const { settings } = portfolio;
   const hobbyGallery = renderAboutHobbies(settings);
-  const aboutText = settings.aboutPageText.trim() || settings.aboutText;
-  const skillsOverview = settings.showAboutPageSkills && settings.skillCatalog.length
+  const aboutText = settings.showAboutPageIntroduction ? settings.aboutPageText.trim() || settings.aboutText : "";
+  const skillsOverview = settings.showAboutPageSkills && settings.skillCatalog.some((skill) => {
+    const section = settings.skillSections.find((item) => item.id === skill.sectionId);
+    return !section || section.showOnAboutPage;
+  })
     ? renderAboutSkills(portfolio, slug)
     : "";
   const languagesOverview = settings.showAboutPageLanguages && settings.languages.length
     ? renderAboutLanguages(settings)
     : "";
-  const portrait = settings.showAboutImage && settings.profilePicture
+  const portrait = settings.showAboutImageOnAboutPage && settings.profilePicture
     ? `<img src="${escapeHtml(settings.profilePicture)}" alt="${escapeHtml(settings.aboutPageTitle)}" class="[max-width:min(100%,_330px)] [max-height:430px] [border-radius:var(--radius)] [object-fit:cover]" />`
     : "";
   const socialLinks = settings.showSocialLinksOnAboutPage && settings.socialLinks.length
-    ? `<nav class="[display:flex] [flex-wrap:wrap] [gap:12px] [margin-top:18px]" aria-label="Social links">${settings.socialLinks.map((link) => `<a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.platform)}</a>`).join("")}</nav>`
+    ? `<nav class="[display:flex] [flex-wrap:wrap] [gap:12px] [margin-top:18px]" aria-label="Social links">${settings.socialLinks.map((link) => `<a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label || link.platform)}</a>`).join("")}</nav>`
     : "";
   const contact = settings.showContactOnAboutPage ? renderAboutContact(settings) : "";
   const resume = settings.showResumeOnAboutPage && settings.resumePdf
     ? `<a class="button quiet [display:inline-flex] [margin-top:12px]" href="${escapeHtml(settings.resumePdf)}" download="${escapeHtml(settings.resumeFilename || "resume.pdf")}">${escapeHtml(settings.resumeLabel || "Download resume")}</a>`
     : "";
+  const quote = renderPortfolioQuote(settings.aboutPageQuote, settings.aboutPageQuoteAttribution);
+  const aboutCopy = aboutText.trim() || quote || socialLinks || contact || resume
+    ? `<div class="${publicStyles.aboutTextClasses}">${aboutText.split(/\n{2,}/).filter(Boolean).map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join("")}${quote}${socialLinks}${contact}${resume}</div>`
+    : "";
+  const aboutIntroSection = portrait || aboutText.trim() || quote || socialLinks || contact || resume
+    ? `<section class="${publicStyles.aboutSectionClasses} about-page-layout-${settings.aboutPageLayout} about-text-align-${settings.aboutTextAlignment}">
+        <div class="${publicStyles.aboutContentPanelClasses}">
+          ${portrait}
+          ${aboutCopy}
+        </div>
+      </section>`
+    : "";
   return `
-    <div class="public-site section-background-${settings.sectionBackgroundMode} ${cardHoverEffectClass(settings.cardHoverEffect)} ${navigationVariantClass(settings.nav)} ${homepageLayoutClass(settings.homepageLayout)} ${navigationLayoutClasses(settings.nav)} ${publicStyles.publicSiteClasses}">
+    <div class="public-site ${settings.flexibleLayout ? "flexible-layout" : ""} about-page-hero about-page-heading-align-${settings.aboutPageHeadingAlignment} section-background-${settings.sectionBackgroundMode} ${cardHoverEffectClass(settings.cardHoverEffect)} ${navigationVariantClass(settings.nav)} ${homepageLayoutClass(settings.homepageLayout)} ${navigationLayoutClasses(settings.nav)} ${publicStyles.publicSiteClasses}">
       ${renderPublicNav(portfolio, slug)}
       <main class="${publicStyles.publicMainPortfolioHomeClasses}">
         <section class="public-hero ${publicStyles.publicHeroClasses}">
           <div class="${publicStyles.heroCopyClasses}">
             <a class="public-back-link [display:inline-block] [margin-bottom:20px] [color:var(--muted)] [font-size:10px] [text-decoration:none]" href="/${encodeURIComponent(slug)}">← Back to portfolio</a>
-            <h1>${escapeHtml(settings.aboutPageTitle || "About me")}</h1>
+            ${settings.showAboutPageHeading ? `<h1>${escapeHtml(settings.aboutPageTitle || "About me")}</h1>` : ""}
           </div>
         </section>
-        <section class="${publicStyles.aboutSectionClasses} about-page-layout-${settings.aboutPageLayout} about-text-align-${settings.aboutTextAlignment}">
-          <div class="${publicStyles.aboutContentPanelClasses}">
-            ${portrait}
-            <div class="${publicStyles.aboutTextClasses}">${aboutText.split(/\n{2,}/).filter(Boolean).map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join("")}${socialLinks}${contact}${resume}</div>
-          </div>
-        </section>
+        ${aboutIntroSection}
         ${skillsOverview}
         ${languagesOverview}
         ${hobbyGallery}
+        ${renderPortfolioFooter(portfolio, slug)}
+      </main>
+      <div id="public-modal"></div>
+    </div>
+  `;
+}
+
+function renderPortfolioQuote(text: string, attribution: string): string {
+  const quote = text.trim();
+  if (!quote) return "";
+  return `<figure class="portfolio-quote"><blockquote>${escapeHtml(quote)}</blockquote>${attribution.trim() ? `<figcaption>— ${escapeHtml(attribution.trim())}</figcaption>` : ""}</figure>`;
+}
+
+export function renderPortfolioContactPage(portfolio: Portfolio, slug: string): string {
+  const { settings } = portfolio;
+  const details = [
+    settings.contactEmail ? `<a href="mailto:${escapeHtml(settings.contactEmail)}">${escapeHtml(settings.contactEmail)}</a>` : "",
+    settings.contactPhone ? `<a href="tel:${escapeHtml(settings.contactPhone.replace(/[^\d+]/g, ""))}">${escapeHtml(settings.contactPhone)}</a>` : "",
+    settings.contactCity ? `<span>${escapeHtml(settings.contactCity)}</span>` : "",
+  ].filter(Boolean);
+  const socials = settings.socialLinks.length
+    ? `<nav class="contact-page-socials" aria-label="Social links">${settings.socialLinks.map((link) => `<a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label || link.platform)}</a>`).join("")}</nav>`
+    : "";
+  const contactForm = settings.contactEmail
+    ? `<form data-public-contact-form data-contact-email="${escapeHtml(settings.contactEmail)}">
+        <label>Your name<input name="name" autocomplete="name" maxlength="100" required /></label>
+        <label>Your email<input name="email" type="email" autocomplete="email" maxlength="254" required /></label>
+        <label>Message<textarea name="message" rows="6" maxlength="5000" required></textarea></label>
+        <button type="submit" class="portfolio-button">Send a message</button>
+        <p class="contact-page-mailto-note">This opens your email app to send the message.</p>
+      </form>`
+    : `<p class="contact-page-no-email">Contact form unavailable. Please use one of the contact links below.</p>`;
+  return `
+    <div class="public-site ${settings.flexibleLayout ? "flexible-layout" : ""} contact-page section-background-${settings.sectionBackgroundMode} ${cardHoverEffectClass(settings.cardHoverEffect)} ${navigationVariantClass(settings.nav)} ${homepageLayoutClass(settings.homepageLayout)} ${navigationLayoutClasses(settings.nav)} ${publicStyles.publicSiteClasses}">
+      ${renderPublicNav(portfolio, slug)}
+      <main class="${publicStyles.publicMainPortfolioHomeClasses}">
+        <section class="public-hero ${publicStyles.publicHeroClasses}">
+          <div class="${publicStyles.heroCopyClasses}">
+            <a class="public-back-link [display:inline-block] [margin-bottom:20px] [color:var(--muted)] [font-size:10px] [text-decoration:none]" href="/${encodeURIComponent(slug)}">← Back to portfolio</a>
+            <h1>${escapeHtml(settings.contactPageTitle || "Get in touch")}</h1>
+            ${settings.contactPageText.trim() ? `<p>${escapeHtml(settings.contactPageText)}</p>` : ""}
+          </div>
+        </section>
+        <section class="contact-page-content ${publicStyles.experiencePublicClasses}" aria-label="Contact information and message form">
+          <div class="${publicStyles.experienceContentPanelClasses}">
+            <div class="contact-page-details">${details.join("")}${socials}</div>
+            ${contactForm}
+          </div>
+        </section>
         ${renderPortfolioFooter(portfolio, slug)}
       </main>
       <div id="public-modal"></div>
@@ -283,8 +369,31 @@ function renderAboutLanguages(settings: Portfolio["settings"]): string {
     </article>
   `).join("");
   return `<section class="about-languages about-languages-${settings.aboutLanguageLayout} ${publicStyles.experiencePublicClasses}" id="languages">
-    <div class="${publicStyles.publicSectionHeadingClasses} ${headingAlignmentClass(settings.globalHeadingAlignment)}"><div><h2>${escapeHtml(settings.languagesHeading || "Languages")}</h2></div></div>
+    <div class="${publicStyles.publicSectionHeadingClasses} ${headingAlignmentClass(settings.aboutPageSectionHeadingAlignment)}"><div><h2>${escapeHtml(settings.aboutPageLanguagesHeading || "Languages")}</h2></div></div>
     <div class="${publicStyles.experienceContentPanelClasses} [display:grid] [grid-template-columns:repeat(auto-fit,_minmax(min(100%,_220px),_1fr))] [gap:10px]">${entries}</div>
+  </section>`;
+}
+
+function renderHomepageAboutLanguages(settings: Portfolio["settings"]): string {
+  const proficiencyLabels: Record<Portfolio["settings"]["languages"][number]["proficiency"], string> = {
+    A1: "Beginner (A1)",
+    A2: "Beginner (A2)",
+    B1: "Intermediate (B1)",
+    B2: "Intermediate (B2)",
+    C1: "Advanced (C1)",
+    C2: "Advanced (C2)",
+    fluent: "Fluent",
+    native: "Native",
+    "native-rusty": "Native (rusty)",
+  };
+  const languages = settings.languages.map((language) => `
+    <article class="homepage-about-language">
+      <b>${escapeHtml(language.name)}</b><span>${proficiencyLabels[language.proficiency]}</span>
+    </article>
+  `).join("");
+  return `<section class="homepage-about-languages homepage-about-languages-${settings.homepageAboutLanguageLayout}">
+    <h3>${escapeHtml(settings.languagesHeading || "Languages")}</h3>
+    <div>${languages}</div>
   </section>`;
 }
 
@@ -306,7 +415,7 @@ function renderAboutHobbies(settings: Portfolio["settings"]): string {
         : "";
     }) : []),
   ].filter(Boolean);
-  const heading = `<div class="${publicStyles.publicSectionHeadingClasses} ${headingAlignmentClass(settings.globalHeadingAlignment)}"><div><h2>${escapeHtml(settings.hobbiesHeading || "Things I enjoy")}</h2></div></div>`;
+  const heading = `<div class="${publicStyles.publicSectionHeadingClasses} ${headingAlignmentClass(settings.aboutPageSectionHeadingAlignment)}"><div><h2>${escapeHtml(settings.aboutPageHobbiesHeading || "Things I enjoy")}</h2></div></div>`;
   const galleryContent = settings.aboutHobbyLayout === "masonry"
     ? `<div class="about-hobby-masonry [columns:3_180px] [column-gap:10px]">${items.flatMap(mediaFor).join("")}</div>`
     : settings.aboutHobbyLayout === "compact"
@@ -320,25 +429,29 @@ function renderAboutHobbies(settings: Portfolio["settings"]): string {
 
 function renderAboutSkills(portfolio: Portfolio, slug: string): string {
   const { settings } = portfolio;
-  const groups = settings.skillSections.length
+  const visibleSkills = settings.skillCatalog.filter((skill) => {
+    const section = settings.skillSections.find((item) => item.id === skill.sectionId);
+    return !section || section.showOnAboutPage;
+  });
+  const groups = settings.aboutPageSkillGrouping === "sections" && settings.skillSections.length
     ? [
-      ...settings.skillSections.map((section) => ({
+      ...settings.skillSections.filter((section) => section.showOnAboutPage).map((section) => ({
       id: section.id,
       name: section.name,
       description: section.description,
-      skills: settings.skillCatalog.filter((skill) => skill.sectionId === section.id),
+      skills: visibleSkills.filter((skill) => skill.sectionId === section.id),
       })).filter((section) => section.skills.length),
       {
         id: "uncategorized",
         name: "Other skills",
         description: "",
-        skills: settings.skillCatalog.filter((skill) => !settings.skillSections.some((section) => section.id === skill.sectionId)),
+        skills: visibleSkills.filter((skill) => !settings.skillSections.some((section) => section.id === skill.sectionId)),
       },
     ].filter((section) => section.skills.length)
-    : [{ id: "uncategorized", name: "Skills", description: "", skills: settings.skillCatalog }];
+    : [{ id: "all-skills", name: "", description: "", skills: visibleSkills }];
   const cards = groups.map((group) => `
     <section class="[display:grid] [align-content:start] [gap:10px]">
-      <div><h3 class="[margin:0] [font-family:var(--serif)] [font-size:19px] [font-weight:500]">${escapeHtml(group.name)}</h3>${group.description ? `<p class="[margin:4px_0_0] [color:var(--muted)] [font-size:11px]">${escapeHtml(group.description)}</p>` : ""}</div>
+      ${group.name ? `<div><h3 class="[margin:0] [font-family:var(--serif)] [font-size:19px] [font-weight:500]">${escapeHtml(group.name)}</h3>${group.description ? `<p class="[margin:4px_0_0] [color:var(--muted)] [font-size:11px]">${escapeHtml(group.description)}</p>` : ""}</div>` : ""}
       ${group.skills.map((skill) => {
         const projects = portfolio.projects.filter((project) => project.skillIds?.includes(skill.id));
         const roles = settings.experience.filter((experience) => experience.skillIds?.includes(skill.id));
@@ -363,7 +476,7 @@ function renderAboutSkills(portfolio: Portfolio, slug: string): string {
     </section>
   `).join("");
   return `<section class="about-skills-overview about-skills-${settings.aboutSkillLayout} ${publicStyles.experiencePublicClasses}" id="skills">
-    <div class="${publicStyles.publicSectionHeadingClasses} ${headingAlignmentClass(settings.globalHeadingAlignment)}"><div><h2>${escapeHtml(settings.skillsHeading || "Skills")}</h2></div></div>
+    <div class="${publicStyles.publicSectionHeadingClasses} ${headingAlignmentClass(settings.aboutPageSectionHeadingAlignment)}"><div><h2>${escapeHtml(settings.aboutPageSkillsHeading || "Skills")}</h2></div></div>
     <div class="${publicStyles.experienceContentPanelClasses} [display:grid] [grid-template-columns:repeat(auto-fit,_minmax(min(100%,_260px),_1fr))] [gap:18px]">${cards}</div>
   </section>`;
 }
@@ -471,22 +584,24 @@ export function renderCertificationsSection(portfolio: Portfolio, categoryIds?: 
   ).sort((a, b) => b.date.localeCompare(a.date));
   if (!settings.showCertifications || !items.length) return "";
   return `
-    <section class="experience-public ${experienceLayoutClass(settings.certificationsLayout)} ${publicStyles.experiencePublicClasses}" id="${categoryIds ? "category-certifications" : "certifications"}">
+    <section class="experience-public certification-public certification-layout-${settings.certificationsLayout} ${publicStyles.experiencePublicClasses}" id="${categoryIds ? "category-certifications" : "certifications"}">
       ${settings.showCertificationsHeading && settings.certificationsHeading.trim() ? `<div class="${publicStyles.publicSectionHeadingClasses} ${headingAlignmentClass(sectionHeadingAlignment(settings, settings.certificationsHeadingAlignment))}"><div><h2>${escapeHtml(settings.certificationsHeading)}</h2></div></div>` : ""}
       <div class="${publicStyles.experienceContentPanelClasses}">
-        <div class="experience-timeline [display:grid] [.experience-layout-cards_&]:[grid-template-columns:repeat(auto-fit,_minmax(min(100%,_250px),_1fr))] [.experience-layout-cards_&]:[gap:12px]">
+        <div class="certification-list">
           ${items.map((certification) => `
-            <article class="${publicStyles.experiencePublicItemClasses}">
-              <div class="${publicStyles.experiencePublicMetaClasses}">
+            <article class="certification-card ${publicStyles.experiencePublicItemClasses}">
+              <div class="certification-meta ${publicStyles.experiencePublicMetaClasses}">
                 ${settings.showCertificationDates && certification.date ? `<time>${escapeHtml(formatPortfolioDate(certification.date, settings.projectDateFormat))}</time>` : ""}
               </div>
-              <div>
+              ${settings.showCertificationImages && certification.evidenceImages.length
+                ? `<div class="certification-media">${certification.evidenceImages.map((image) => `<img src="${escapeHtml(image)}" alt="${escapeHtml(certification.name)} certificate" loading="lazy" />`).join("")}</div>`
+                : ""}
+              <div class="certification-copy">
                 <h3>${escapeHtml(certification.name)}</h3>
                 ${settings.showCertificationIssuer && certification.issuer ? `<p class="experience-organization [margin:0_0_6px] [color:var(--muted)] [font-size:11px]">${escapeHtml(certification.issuer)}</p>` : ""}
                 ${settings.showCertificationDescription && certification.description ? `<p class="${publicStyles.experienceDescriptionClasses}">${escapeHtml(certification.description)}</p>` : ""}
-                ${settings.showCertificationImages && certification.evidenceImages.length ? `<div class="[display:flex] [flex-wrap:wrap] [gap:6px] [&_img]:[width:80px] [&_img]:[height:65px] [&_img]:[border-radius:5px] [&_img]:[object-fit:cover]">${certification.evidenceImages.map((image) => `<img src="${escapeHtml(image)}" alt="" loading="lazy" />`).join("")}</div>` : ""}
-                ${certification.evidenceUrl ? `<a href="${escapeHtml(certification.evidenceUrl)}" target="_blank" rel="noopener noreferrer">View evidence ↗</a>` : ""}
                 ${renderSkillNames(certification.skillIds, settings)}
+                ${certification.evidenceUrl ? `<div class="certification-actions"><a class="portfolio-button" href="${escapeHtml(certification.evidenceUrl)}" target="_blank" rel="noopener noreferrer">View certificate</a></div>` : ""}
               </div>
             </article>
           `).join("")}
@@ -665,7 +780,7 @@ export function renderPortfolioFooter(portfolio: Portfolio, slug: string): strin
     ? `<span class="footer-credit">${escapeHtml(settings.footerCreditText)}</span>`
     : "";
   const socialLinks = settings.showSocialLinksInFooter && settings.socialLinks.length
-    ? `<nav class="footer-social-links ${settings.footerDirection === "columns" ? "footer-stacked-links" : "[display:flex] [flex-wrap:wrap]"} [gap:8px_14px]" aria-label="Social links">${settings.socialLinks.map((link) => `<a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.platform)}</a>`).join("")}</nav>`
+    ? `<nav class="footer-social-links ${settings.footerDirection === "columns" ? "footer-stacked-links" : "[display:flex] [flex-wrap:wrap]"} [gap:8px_14px]" aria-label="Social links">${settings.socialLinks.map((link) => `<a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label || link.platform)}</a>`).join("")}</nav>`
     : "";
   const resume = settings.showResumeInFooter && settings.resumePdf
     ? `<a class="button quiet" href="${escapeHtml(settings.resumePdf)}" download="resume.pdf">${escapeHtml(settings.resumeLabel || "Download resume")}</a>`

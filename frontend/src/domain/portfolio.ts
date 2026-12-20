@@ -104,6 +104,8 @@ export type SkillSection = {
   id: string;
   name: string;
   description: string;
+  showOnHomepage: boolean;
+  showOnAboutPage: boolean;
 };
 
 export type LanguageProficiency = "A1" | "A2" | "B1" | "B2" | "C1" | "C2" | "fluent" | "native" | "native-rusty";
@@ -115,8 +117,9 @@ export type Language = {
 };
 
 export type SocialLink = {
-  platform: "GitHub" | "LinkedIn" | "Instagram" | "Behance";
+  platform: "GitHub" | "LinkedIn" | "Instagram" | "YouTube" | "TikTok" | "Pinterest" | "Discord" | "Linktree" | "Other" | "Behance";
   url: string;
+  label?: string;
 };
 
 export type ProjectTemplate = {
@@ -151,9 +154,22 @@ export type Settings = {
   aboutTitle: string;
   showAboutHeading: boolean;
   aboutText: string;
+  homepageAboutQuote: string;
+  homepageAboutQuoteAttribution: string;
   aboutPageTitle: string;
+  showAboutPageHeading: boolean;
   aboutPageText: string;
+  aboutPageQuote: string;
+  aboutPageQuoteAttribution: string;
+  showAboutPageIntroduction: boolean;
   showHobbyGalleryOnAboutPage: boolean;
+  showAboutImageOnAboutPage: boolean;
+  aboutPageHeadingAlignment: TextAlignment;
+  aboutPageSectionHeadingAlignment: TextAlignment;
+  aboutPageSkillsHeading: string;
+  aboutPageSkillGrouping: "flat" | "sections";
+  aboutPageLanguagesHeading: string;
+  aboutPageHobbiesHeading: string;
   aboutPageLayout: "in-containers" | "portrait-left" | "portrait-right" | "portrait-top" | "text-first";
   aboutTextAlignment: TextAlignment;
   aboutSkillLayout: "cards" | "compact";
@@ -169,6 +185,9 @@ export type Settings = {
   homepageAboutSkillShowProficiency: boolean;
   homepageAboutSkillBubbleColor: "surface" | "accent" | "transparent";
   homepageAboutSkillGap: number;
+  homepageSkillGrouping: "flat" | "sections";
+  showLanguagesInAbout: boolean;
+  homepageAboutLanguageLayout: "cards" | "compact";
   showAboutImage: boolean;
   showAboutPageSkills: boolean;
   showAboutPageLanguages: boolean;
@@ -295,6 +314,9 @@ export type Settings = {
   showCategoryFeaturedTags: boolean;
   showCategoryCounts: boolean;
   showSubcategoriesInNav: boolean;
+  navShowHome: boolean;
+  navShowAbout: boolean;
+  navShowCategories: boolean;
   showContact: boolean;
   contactEmail: string;
   contactCity: string;
@@ -354,6 +376,20 @@ export type Settings = {
   nav: "top" | "left" | "right" | "bottom";
   navHoverBackground: boolean;
   navHoverColor: string;
+  navHoverTextColor: string;
+  navLinkBackground: string;
+  navLinkTextColor: string;
+  navAlignment: "left" | "center" | "right";
+  navFont: "body" | "serif" | "mono";
+  navFontSize: number;
+  navGap: number;
+  navLinkPaddingX: number;
+  navLinkPaddingY: number;
+  navLinkRadius: number;
+  flexibleLayout: boolean;
+  showContactPage: boolean;
+  contactPageTitle: string;
+  contactPageText: string;
   buttonBackground: string;
   buttonHoverBackground: string;
   buttonTextColor: string;
@@ -386,9 +422,22 @@ export const starterSettings: Settings = {
   aboutTitle: "A little about me",
   showAboutHeading: true,
   aboutText: "I'm a curious maker who loves thoughtful details, new ideas, and making things that feel like they belong.",
+  homepageAboutQuote: "",
+  homepageAboutQuoteAttribution: "",
   aboutPageTitle: "About me",
+  showAboutPageHeading: true,
   aboutPageText: "",
+  aboutPageQuote: "",
+  aboutPageQuoteAttribution: "",
+  showAboutPageIntroduction: true,
   showHobbyGalleryOnAboutPage: true,
+  showAboutImageOnAboutPage: true,
+  aboutPageHeadingAlignment: "center",
+  aboutPageSectionHeadingAlignment: "left",
+  aboutPageSkillsHeading: "Skills",
+  aboutPageSkillGrouping: "flat",
+  aboutPageLanguagesHeading: "Languages",
+  aboutPageHobbiesHeading: "Things I enjoy",
   aboutPageLayout: "in-containers",
   aboutTextAlignment: "left",
   aboutSkillLayout: "cards",
@@ -404,6 +453,9 @@ export const starterSettings: Settings = {
   homepageAboutSkillShowProficiency: false,
   homepageAboutSkillBubbleColor: "surface",
   homepageAboutSkillGap: 7,
+  homepageSkillGrouping: "flat",
+  showLanguagesInAbout: false,
+  homepageAboutLanguageLayout: "cards",
   showAboutImage: true,
   showAboutPageSkills: true,
   showAboutPageLanguages: true,
@@ -530,6 +582,9 @@ export const starterSettings: Settings = {
   showCategoryFeaturedTags: true,
   showCategoryCounts: true,
   showSubcategoriesInNav: false,
+  navShowHome: true,
+  navShowAbout: true,
+  navShowCategories: true,
   showContact: false,
   contactEmail: "",
   contactCity: "",
@@ -589,6 +644,20 @@ export const starterSettings: Settings = {
   nav: "top",
   navHoverBackground: false,
   navHoverColor: "#f0ece7",
+  navHoverTextColor: "#292722",
+  navLinkBackground: "transparent",
+  navLinkTextColor: "#817d75",
+  navAlignment: "center",
+  navFont: "body",
+  navFontSize: 12,
+  navGap: 23,
+  navLinkPaddingX: 8,
+  navLinkPaddingY: 6,
+  navLinkRadius: 5,
+  flexibleLayout: true,
+  showContactPage: false,
+  contactPageTitle: "Get in touch",
+  contactPageText: "",
   buttonBackground: "#3f7180",
   buttonHoverBackground: "#558795",
   buttonTextColor: "#f5f2eb",
@@ -651,15 +720,31 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
   settings.heroDescription ||= settings.subtitle;
   settings.aboutTitle ||= starterSettings.aboutTitle;
   settings.aboutText ||= starterSettings.aboutText;
+  settings.homepageAboutQuote ??= starterSettings.homepageAboutQuote;
+  settings.homepageAboutQuoteAttribution ??= starterSettings.homepageAboutQuoteAttribution;
+  settings.aboutPageQuote ??= starterSettings.aboutPageQuote;
+  settings.aboutPageQuoteAttribution ??= starterSettings.aboutPageQuoteAttribution;
   settings.aboutPageTitle ??= starterSettings.aboutPageTitle;
+  settings.showAboutPageHeading ??= starterSettings.showAboutPageHeading;
   settings.aboutPageText ??= "";
+  settings.showAboutPageIntroduction ??= starterSettings.showAboutPageIntroduction;
   settings.showHobbyGalleryOnAboutPage ??= true;
+  settings.showAboutImageOnAboutPage ??= settings.showAboutImage ?? Boolean(settings.profilePicture);
+  settings.aboutPageHeadingAlignment ??= starterSettings.aboutPageHeadingAlignment;
+  settings.aboutPageSectionHeadingAlignment ??= starterSettings.aboutPageSectionHeadingAlignment;
+  if (storedSettings.aboutPageSectionHeadingAlignment === undefined) {
+    settings.aboutPageSectionHeadingAlignment = storedSettings.globalHeadingAlignment ?? starterSettings.aboutPageSectionHeadingAlignment;
+  }
+  if (storedSettings.showAboutImageOnAboutPage === undefined) {
+    settings.showAboutImageOnAboutPage = settings.showAboutImage ?? Boolean(settings.profilePicture);
+  }
   settings.aboutPageLayout ??= starterSettings.aboutPageLayout;
   if ((storedSettings.aboutPageLayout as string | undefined) === "side-by-side") settings.aboutPageLayout = "in-containers";
   if ((storedSettings.aboutPageLayout as string | undefined) === "stacked") settings.aboutPageLayout = "portrait-top";
   settings.aboutReadMoreStyle ??= starterSettings.aboutReadMoreStyle;
   settings.aboutTextAlignment ??= starterSettings.aboutTextAlignment;
   settings.aboutSkillLayout ??= starterSettings.aboutSkillLayout;
+  settings.aboutPageSkillGrouping ??= starterSettings.aboutPageSkillGrouping;
   settings.aboutHobbyLayout ??= starterSettings.aboutHobbyLayout;
   settings.homepageAboutLayout ??= starterSettings.homepageAboutLayout;
   if ((storedSettings.homepageAboutLayout as string | undefined) === "stacked") settings.homepageAboutLayout = "portrait-top";
@@ -672,11 +757,18 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
   settings.homepageAboutSkillShowProficiency ??= starterSettings.homepageAboutSkillShowProficiency;
   settings.homepageAboutSkillBubbleColor ??= starterSettings.homepageAboutSkillBubbleColor;
   settings.homepageAboutSkillGap ??= starterSettings.homepageAboutSkillGap;
+  settings.homepageSkillGrouping ??= starterSettings.homepageSkillGrouping;
+  settings.showLanguagesInAbout ??= starterSettings.showLanguagesInAbout;
+  settings.homepageAboutLanguageLayout ??= starterSettings.homepageAboutLanguageLayout;
   settings.showAboutImage ??= storedSettings.showProfilePicture ?? Boolean(settings.profilePicture);
   settings.showAboutPageSkills ??= true;
   settings.showAboutPageLanguages ??= true;
   settings.aboutLanguageLayout ??= starterSettings.aboutLanguageLayout;
   settings.languagesHeading ??= starterSettings.languagesHeading;
+  settings.aboutPageLanguagesHeading ??= settings.languagesHeading || starterSettings.aboutPageLanguagesHeading;
+  if (storedSettings.aboutPageLanguagesHeading === undefined) {
+    settings.aboutPageLanguagesHeading = settings.languagesHeading || starterSettings.aboutPageLanguagesHeading;
+  }
   settings.languages ??= [];
   settings.languages = settings.languages.map((language) => {
     const proficiencyOptions: LanguageProficiency[] = ["A1", "A2", "B1", "B2", "C1", "C2", "fluent", "native", "native-rusty"];
@@ -690,6 +782,8 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
   settings.skillSections = settings.skillSections.map((section) => ({
     ...section,
     description: section.description ?? "",
+    showOnHomepage: section.showOnHomepage ?? true,
+    showOnAboutPage: section.showOnAboutPage ?? true,
   }));
   settings.skillCatalog ??= [];
   const knownSkills = new Set(settings.skillCatalog.map((skill) => skill.name.trim().toLowerCase()));
@@ -711,6 +805,10 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
   }));
   settings.skills = settings.skillCatalog.map((skill) => skill.name);
   settings.skillsHeading ??= starterSettings.skillsHeading;
+  settings.aboutPageSkillsHeading ??= settings.skillsHeading || starterSettings.aboutPageSkillsHeading;
+  if (storedSettings.aboutPageSkillsHeading === undefined) {
+    settings.aboutPageSkillsHeading = settings.skillsHeading || starterSettings.aboutPageSkillsHeading;
+  }
   settings.showSkillsHeading ??= true;
   settings.showCategoryTags ??= true;
   settings.categoryTagsHeading ??= starterSettings.categoryTagsHeading;
@@ -766,6 +864,10 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
   settings.hobbies ??= [];
   settings.showHobbies ??= settings.hobbies.length > 0;
   settings.hobbiesHeading ??= starterSettings.hobbiesHeading;
+  settings.aboutPageHobbiesHeading ??= settings.hobbiesHeading || starterSettings.aboutPageHobbiesHeading;
+  if (storedSettings.aboutPageHobbiesHeading === undefined) {
+    settings.aboutPageHobbiesHeading = settings.hobbiesHeading || starterSettings.aboutPageHobbiesHeading;
+  }
   settings.showHobbiesHeading ??= true;
   settings.hobbiesHeadingAlignment ??= starterSettings.hobbiesHeadingAlignment;
   settings.hobbiesDescription ??= "";
@@ -865,6 +967,9 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
   settings.showCategoryCounts ??= true;
   settings.showSubcategoriesInNav ??= false;
   settings.showContact ??= false;
+  settings.navShowHome ??= starterSettings.navShowHome;
+  settings.navShowAbout ??= starterSettings.navShowAbout;
+  settings.navShowCategories ??= starterSettings.navShowCategories;
   settings.contactEmail ??= "";
   settings.contactCity ??= "";
   settings.contactPhone ??= "";
@@ -921,6 +1026,26 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
   settings.projectPopupCoverHeight = Math.min(300, Math.max(50, settings.projectPopupCoverHeight ?? 300));
   settings.navHoverBackground ??= false;
   settings.navHoverColor ??= "#f0ece7";
+  settings.navHoverTextColor ??= starterSettings.navHoverTextColor;
+  settings.navLinkBackground ??= starterSettings.navLinkBackground;
+  settings.navLinkTextColor ??= starterSettings.navLinkTextColor;
+  for (const field of ["navHoverColor", "navHoverTextColor", "navLinkTextColor"] as const) {
+    if (!/^#[\da-f]{6}$/i.test(settings[field])) settings[field] = starterSettings[field];
+  }
+  if (settings.navLinkBackground !== "transparent" && !/^#[\da-f]{6}$/i.test(settings.navLinkBackground)) {
+    settings.navLinkBackground = starterSettings.navLinkBackground;
+  }
+  settings.navAlignment ??= starterSettings.navAlignment;
+  settings.navFont ??= starterSettings.navFont;
+  settings.navFontSize = Math.min(24, Math.max(8, settings.navFontSize ?? starterSettings.navFontSize));
+  settings.navGap = Math.min(60, Math.max(0, settings.navGap ?? starterSettings.navGap));
+  settings.navLinkPaddingX = Math.min(30, Math.max(0, settings.navLinkPaddingX ?? starterSettings.navLinkPaddingX));
+  settings.navLinkPaddingY = Math.min(20, Math.max(0, settings.navLinkPaddingY ?? starterSettings.navLinkPaddingY));
+  settings.navLinkRadius = Math.min(30, Math.max(0, settings.navLinkRadius ?? starterSettings.navLinkRadius));
+  settings.flexibleLayout ??= starterSettings.flexibleLayout;
+  settings.showContactPage ??= starterSettings.showContactPage;
+  settings.contactPageTitle ??= starterSettings.contactPageTitle;
+  settings.contactPageText ??= starterSettings.contactPageText;
   settings.backgroundImagePositionX ??= 50;
   settings.backgroundImagePositionY ??= 50;
   return {

@@ -1,6 +1,6 @@
 import "./style.css";
 import { createStarterPortfolio, normalizePortfolio } from "./domain/portfolio";
-import { parsePublicRoute, renderPublicView, bindPublicProjects } from "./features/public/public-view";
+import { parsePublicRoute, renderPublicView, bindPublicContact, bindPublicProjects } from "./features/public/public-view";
 import { startEditor } from "./features/editor/editor";
 import { ApiError, getOwnPortfolio, getPublicPortfolio, getSession, login, savePortfolio, type Account } from "./shared/api";
 import { escapeHtml } from "./shared/html";
@@ -84,6 +84,7 @@ async function openPublicPortfolio(username: string, categoryPath: string[]): Pr
   const portfolio = normalizePortfolio(await getPublicPortfolio(username));
   bindPublicProjects(app, () => portfolio);
   app.innerHTML = renderPublicView(portfolio, username, categoryPath);
+  bindPublicContact(app);
 }
 
 // resolve the current route and start the right view

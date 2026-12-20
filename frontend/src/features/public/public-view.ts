@@ -1,10 +1,11 @@
 import type { Category, Portfolio } from "../../domain/portfolio";
 import { isCategoryPubliclyVisible, slugify } from "../../shared/html";
 import { renderCategoryPage, renderNotFound } from "./categories/category-page";
-import { renderPortfolioAboutPage, renderPortfolioHome } from "./portfolio-home";
+import { renderPortfolioAboutPage, renderPortfolioContactPage, renderPortfolioHome } from "./portfolio-home";
 import { bindPublicProjects } from "./projects/project-view";
 import { monochromePalette } from "../../shared/colors";
 import { portfolioFontFamily } from "../../shared/typography";
+import { bindPublicNav } from "./shared/public-navigation";
 
 type PublicRoute = { slug: string; categoryPath: string[] };
 let viewportResizeBound = false;
@@ -51,11 +52,34 @@ export function renderPublicView(portfolio: Portfolio, slug: string, categoryPat
   if (categoryPath.length === 1 && categoryPath[0] === "about") {
     return renderPortfolioAboutPage(portfolio, slug);
   }
+  if (categoryPath.length === 1 && categoryPath[0] === "contact") {
+    return portfolio.settings.showContactPage
+      ? renderPortfolioContactPage(portfolio, slug)
+      : renderNotFound(portfolio, slug);
+  }
   const category = findPublicCategory(portfolio, categoryPath);
   if (categoryPath.length && !category) return renderNotFound(portfolio, slug);
   return category
     ? renderCategoryPage(portfolio, slug, category)
     : renderPortfolioHome(portfolio, slug);
+}
+
+export function bindPublicContact(root: HTMLElement): void {
+  bindPublicNav(root);
+  root.querySelectorAll<HTMLFormElement>("[data-public-contact-form]").forEach((form) => {
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const email = form.dataset.contactEmail;
+      if (!email) return;
+      const data = new FormData(form);
+      const name = String(data.get("name") ?? "").trim();
+      const replyTo = String(data.get("email") ?? "").trim();
+      const message = String(data.get("message") ?? "").trim();
+      const subject = `Portfolio contact from ${name}`;
+      const body = `Name: ${name}\nEmail: ${replyTo}\n\n${message}`;
+      window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    });
+  });
 }
 
 // apply appearance settings to the public page.

@@ -269,9 +269,9 @@ export const previewWidthTabClasses = [
 ].join(" ");
 
 export const settingsFormClasses = [
-  "[display:grid] [gap:25px] [&_label]:[display:grid] [&_label]:[gap:7px]",
-  "[&_.settings-section-content]:[gap:18px] [&_.settings-section-content_details[open]]:[display:grid]",
-  "[&_.settings-section-content_details[open]]:[gap:16px] [&_.settings-section-content_details>summary]:[margin-bottom:5px]",
+  "[display:grid] [gap:30px] [&_label]:[display:grid] [&_label]:[gap:8px]",
+  "[&_.settings-section-content]:[gap:22px] [&_.settings-section-content_details[open]]:[display:grid]",
+  "[&_.settings-section-content_details[open]]:[gap:20px] [&_.settings-section-content_details>summary]:[margin-bottom:7px]",
   "[&_label]:[color:#625c55] [&_label]:[font-size:10px] [&_label]:[font-weight:600]",
   "[&_textarea]:[width:100%] [&_textarea]:[min-height:38px] [&_textarea]:[padding:9px_11px]",
   "[&_textarea]:[border:1px_solid_#e7e2dc] [&_textarea]:[border-radius:6px]",
@@ -279,7 +279,7 @@ export const settingsFormClasses = [
   "[&_textarea]:[font-weight:400] [&_textarea]:[resize:vertical] [&_select]:[width:100%]",
   "[&_select]:[min-height:38px] [&_select]:[padding:9px_11px]",
   "[&_select]:[border:1px_solid_#e7e2dc] [&_select]:[border-radius:6px]",
-  "[&_select]:[background:#fff] [&_select]:[color:#38342f] [&_select]:[font-size:11px]",
+  "[&_select]:[background:transparent] [&_select]:[color:var(--ink)] [&_select]:[font-size:11px]",
   "[&_select]:[font-weight:400] [&_select]:[resize:vertical] [&_textarea]:[min-height:60px]",
   "[&_textarea]:[line-height:1.5] [.settings-layout.preview-open_&]:[width:100%]",
   "[.settings-layout.preview-fullwidth_&]:[display:none]",
