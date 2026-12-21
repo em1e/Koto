@@ -32,7 +32,7 @@ export function renderPortfolioHome(portfolio: Portfolio, slug: string): string 
   );
   const profilePicture = settings.showAboutImage && settings.profilePicture
     ? `
-      <img class="${publicStyles.aboutProfilePictureClasses}" src="${escapeHtml(settings.profilePicture)}" alt="${escapeHtml(settings.heroTitle || settings.title)}" />
+      <img class="${publicStyles.aboutProfilePictureClasses} about-profile-picture-shape-${settings.homepageAboutPortraitShape}" src="${escapeHtml(settings.profilePicture)}" alt="${escapeHtml(settings.heroTitle || settings.title)}" />
     `
     : "";
   const homepageBanner = settings.showHomepageBanner && settings.homepageBanner
@@ -60,6 +60,33 @@ export function renderPortfolioHome(portfolio: Portfolio, slug: string): string 
     ? renderHobbiesSection(hobbyItems, portfolio)
     : "";
   const certifications = renderCertificationsSection(portfolio);
+  const independentSkills = settings.showIndependentSkillsSection && settings.skillCatalog.length
+    ? renderAboutSkills({
+      ...portfolio,
+      settings: {
+        ...settings,
+        skillSections: settings.skillSections.map((section) => ({ ...section, showOnAboutPage: true })),
+        showAboutPageSkills: true,
+        aboutPageSkillsHeading: settings.independentSkillsHeading,
+        aboutPageShowSkillsHeading: settings.independentSkillsShowHeading,
+        aboutSkillLayout: settings.independentSkillsLayout,
+        aboutPageSkillGrouping: settings.independentSkillsGrouping,
+        aboutPageSkillShowProficiency: settings.independentSkillsShowProficiency,
+        aboutPageSkillShowRelatedWork: settings.independentSkillsShowRelatedWork,
+        aboutPageSkillShowGroupDescriptions: settings.independentSkillsShowGroupDescriptions,
+      },
+    }, slug)
+    : "";
+  const independentLanguages = settings.showIndependentLanguagesSection && settings.languages.length
+    ? renderAboutLanguages({
+      ...settings,
+      showAboutPageLanguages: true,
+      aboutPageLanguagesHeading: settings.independentLanguagesHeading,
+      aboutPageShowLanguagesHeading: settings.independentLanguagesShowHeading,
+      aboutLanguageLayout: settings.independentLanguagesLayout,
+      aboutPageLanguageShowProficiency: settings.independentLanguagesShowProficiency,
+    })
+    : "";
 
   const featuredIds = new Set(settings.homeFeaturedProjectIds);
   const homeFeatured = latest.filter((project) => featuredIds.has(project.id));
@@ -98,6 +125,8 @@ export function renderPortfolioHome(portfolio: Portfolio, slug: string): string 
   ]));
   const orderedSections: Record<string, string> = {
     about,
+    skills: independentSkills,
+    languages: independentLanguages,
     experience,
     education,
     hobbies,
@@ -106,7 +135,7 @@ export function renderPortfolioHome(portfolio: Portfolio, slug: string): string 
   };
   for (const [id, content] of customSections) orderedSections[id] = content;
   const sectionOrder = [...settings.homeSectionOrder];
-  for (const id of ["about", "experience", "education", "hobbies", "certifications", "work", ...customSections.keys()]) {
+  for (const id of ["about", "skills", "languages", "experience", "education", "hobbies", "certifications", "work", ...customSections.keys()]) {
     if (!sectionOrder.includes(id)) sectionOrder.push(id);
   }
   const homepageSections = [...new Set(sectionOrder)].map((id) => orderedSections[id] ?? "").join("");
@@ -171,22 +200,29 @@ function renderAboutSection(portfolio: Portfolio, profilePicture: string, slug: 
       </div>
     `
     : "";
-  const aboutCopy = settings.showAbout
+  const aboutCopy = settings.showAbout && (settings.showAboutText || Boolean(profilePicture))
     ? `
       <div class="${publicStyles.aboutCopyClasses}">
         ${profilePicture}
         <div class="${publicStyles.aboutTextClasses}">
-          ${settings.aboutText ? `<p>${escapeHtml(settings.aboutText)}</p>` : ""}
-          ${renderPortfolioQuote(settings.homepageAboutQuote, settings.homepageAboutQuoteAttribution)}
+          ${settings.showAboutText && settings.aboutText ? `<p>${escapeHtml(settings.aboutText)}</p>` : ""}
         </div>
       </div>
     `
     : "";
-  const profileExtras = socialLinks || resume || contact
-    ? `<div class="about-profile-extras">${socialLinks}${contact}${resume}</div>`
+  const homepageQuote = settings.showAbout && settings.showHomepageAboutQuote
+    ? renderPortfolioQuote(settings.homepageAboutQuote, settings.homepageAboutQuoteAttribution)
     : "";
-  const readMore = hasAboutPage(settings)
-    ? `<a class="about-read-more about-read-more-${settings.aboutReadMoreStyle} ${settings.aboutReadMoreStyle === "button" ? "portfolio-button" : ""}" href="/${encodeURIComponent(slug)}/about">Read more about me</a>`
+  const readMoreMarkup = hasAboutPage(settings)
+    && settings.homepageAboutReadMorePlacement !== "hidden"
+    ? `<a class="about-read-more about-read-more-${settings.aboutReadMoreStyle} ${settings.aboutReadMoreStyle === "button" ? "portfolio-button" : ""} ${settings.homepageAboutReadMoreCustomStyle ? "about-read-more-custom" : ""} about-read-more-placement-${settings.homepageAboutReadMorePlacement}" href="/${encodeURIComponent(slug)}/about">Read more about me</a>`
+    : "";
+  const hasProfileExtras = Boolean(socialLinks || resume || contact);
+  const profileExtras = hasProfileExtras
+    ? `<div class="about-profile-extras">${socialLinks}${contact}${resume}${settings.homepageAboutReadMorePlacement === "under-extras" ? readMoreMarkup : ""}</div>`
+    : "";
+  const readMore = settings.homepageAboutReadMorePlacement !== "under-extras" || !hasProfileExtras
+    ? readMoreMarkup
     : "";
   const renderHomepageSkills = (skills: typeof homepageSkills) => {
     const skillItems = skills.map((skill) => settings.homepageAboutSkillDisplay === "proficiency-bars"
@@ -221,13 +257,14 @@ function renderAboutSection(portfolio: Portfolio, profilePicture: string, slug: 
   const homepageLanguages = settings.showLanguagesInAbout && settings.languages.length
     ? renderHomepageAboutLanguages(settings)
     : "";
-  if (!settings.showAbout && !hasSkills && !homepageLanguages && !socialLinks && !resume && !contact) return "";
+  if (!settings.showAbout && !hasSkills && !homepageLanguages && !socialLinks && !resume && !contact && !readMore) return "";
 
   return `
-    <section class="${publicStyles.aboutSectionClasses} about-text-align-${settings.aboutTextAlignment} homepage-about-layout-${settings.homepageAboutLayout} homepage-about-background-${settings.homepageAboutBackground}" id="about" style="--homepage-about-columns:${settings.homepageAboutColumns};--homepage-about-portrait-width:${settings.homepageAboutPortraitWidth}%;--homepage-about-min-height:${settings.homepageAboutMinHeight}px;--homepage-about-text-height:${settings.homepageAboutTextMaxHeight ? `${settings.homepageAboutTextMaxHeight}px` : "none"};--homepage-about-skill-gap:${settings.homepageAboutSkillGap}px">
+    <section class="${publicStyles.aboutSectionClasses} about-text-align-${settings.aboutTextAlignment} homepage-about-layout-${settings.homepageAboutLayout} homepage-about-portrait-${settings.homepageAboutPortraitPlacement} homepage-about-background-${settings.homepageAboutBackground} homepage-about-portrait-shape-${settings.homepageAboutPortraitShape} homepage-about-skills-background-${settings.homepageAboutSkillsBackground ? "on" : "off"} homepage-about-skills-border-${settings.homepageAboutSkillsBorder ? "on" : "off"} homepage-about-extras-background-${settings.homepageAboutExtrasBackground ? "on" : "off"} homepage-about-extras-border-${settings.homepageAboutExtrasBorder ? "on" : "off"} homepage-about-extras-${settings.homepageAboutExtrasColumns ? "columns" : "stacked"}" id="about" style="--homepage-about-columns:${settings.homepageAboutColumns};--homepage-about-portrait-width:${settings.homepageAboutPortraitWidth}%;--homepage-about-portrait-height:${settings.homepageAboutPortraitHeight}px;--homepage-about-portrait-scale:${settings.homepageAboutPortraitScale / 100};--homepage-about-min-height:${settings.homepageAboutMinHeight}px;--homepage-about-text-height:${settings.homepageAboutTextMaxHeight ? `${settings.homepageAboutTextMaxHeight}px` : "none"};--homepage-about-skill-gap:${settings.homepageAboutSkillGap}px;--homepage-about-gap:${settings.homepageAboutSectionGap}px;--homepage-about-readmore-bg:${escapeHtml(settings.homepageAboutReadMoreBackground)};--homepage-about-readmore-text:${escapeHtml(settings.homepageAboutReadMoreTextColor)}">
       ${aboutHeading}
       <div class="${publicStyles.aboutContentPanelClasses} homepage-about-content">
         ${aboutCopy}
+        ${homepageQuote}
         ${skills}
         ${homepageLanguages}
         ${profileExtras}
@@ -251,7 +288,7 @@ export function renderPortfolioAboutPage(portfolio: Portfolio, slug: string): st
     ? renderAboutLanguages(settings)
     : "";
   const portrait = settings.showAboutImageOnAboutPage && settings.profilePicture
-    ? `<img src="${escapeHtml(settings.profilePicture)}" alt="${escapeHtml(settings.aboutPageTitle)}" class="[max-width:min(100%,_330px)] [max-height:430px] [border-radius:var(--radius)] [object-fit:cover]" />`
+    ? `<img class="about-page-portrait" src="${escapeHtml(settings.profilePicture)}" alt="${escapeHtml(settings.aboutPageTitle)}" />`
     : "";
   const socialLinks = settings.showSocialLinksOnAboutPage && settings.socialLinks.length
     ? `<nav class="[display:flex] [flex-wrap:wrap] [gap:12px] [margin-top:18px]" aria-label="Social links">${settings.socialLinks.map((link) => `<a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label || link.platform)}</a>`).join("")}</nav>`
@@ -261,16 +298,22 @@ export function renderPortfolioAboutPage(portfolio: Portfolio, slug: string): st
     ? `<a class="button quiet [display:inline-flex] [margin-top:12px]" href="${escapeHtml(settings.resumePdf)}" download="${escapeHtml(settings.resumeFilename || "resume.pdf")}">${escapeHtml(settings.resumeLabel || "Download resume")}</a>`
     : "";
   const quote = renderPortfolioQuote(settings.aboutPageQuote, settings.aboutPageQuoteAttribution);
-  const aboutCopy = aboutText.trim() || quote || socialLinks || contact || resume
-    ? `<div class="${publicStyles.aboutTextClasses}">${aboutText.split(/\n{2,}/).filter(Boolean).map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join("")}${quote}${socialLinks}${contact}${resume}</div>`
+  const aboutCopy = aboutText.trim() || socialLinks || contact || resume
+    ? `<div class="${publicStyles.aboutTextClasses}">
+        ${aboutText.trim() ? `<div class="about-page-prose">${aboutText.split(/\n{2,}/).filter(Boolean).map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join("")}</div>` : ""}
+        ${socialLinks || contact || resume ? `<div class="about-page-extras about-page-extras-background-${settings.aboutPageExtrasBackground ? "on" : "off"} about-page-extras-border-${settings.aboutPageExtrasBorder ? "on" : "off"}">${socialLinks}${contact}${resume}</div>` : ""}
+      </div>`
     : "";
-  const aboutIntroSection = portrait || aboutText.trim() || quote || socialLinks || contact || resume
-    ? `<section class="${publicStyles.aboutSectionClasses} about-page-layout-${settings.aboutPageLayout} about-text-align-${settings.aboutTextAlignment}">
+  const aboutIntroSection = portrait || aboutText.trim() || socialLinks || contact || resume
+    ? `<section class="${publicStyles.aboutSectionClasses} about-page-introduction about-page-layout-${settings.aboutPageLayout} about-page-background-${settings.aboutPageBackground} about-page-portrait-${settings.aboutPagePortraitPlacement} about-page-portrait-shape-${settings.aboutPagePortraitShape} about-page-extras-${settings.aboutPageExtrasColumns ? "columns" : "stacked"} about-text-align-${settings.aboutPageTextAlignment}" style="--about-page-section-gap:${settings.aboutPageSectionGap}px;--about-page-portrait-width:${settings.aboutPagePortraitWidth}%;--about-page-portrait-height:${settings.aboutPagePortraitHeight}px;--about-page-portrait-scale:${settings.aboutPagePortraitScale / 100};--about-page-min-height:${settings.aboutPageMinHeight}px;--about-page-text-height:${settings.aboutPageTextMaxHeight ? `${settings.aboutPageTextMaxHeight}px` : "none"}">
         <div class="${publicStyles.aboutContentPanelClasses}">
           ${portrait}
           ${aboutCopy}
         </div>
       </section>`
+    : "";
+  const quoteSection = quote
+    ? `<section class="about-page-quote-section">${quote}</section>`
     : "";
   return `
     <div class="public-site ${settings.flexibleLayout ? "flexible-layout" : ""} about-page-hero about-page-heading-align-${settings.aboutPageHeadingAlignment} section-background-${settings.sectionBackgroundMode} ${cardHoverEffectClass(settings.cardHoverEffect)} ${navigationVariantClass(settings.nav)} ${homepageLayoutClass(settings.homepageLayout)} ${navigationLayoutClasses(settings.nav)} ${publicStyles.publicSiteClasses}">
@@ -283,6 +326,7 @@ export function renderPortfolioAboutPage(portfolio: Portfolio, slug: string): st
           </div>
         </section>
         ${aboutIntroSection}
+        ${quoteSection}
         ${skillsOverview}
         ${languagesOverview}
         ${hobbyGallery}
@@ -302,14 +346,14 @@ function renderPortfolioQuote(text: string, attribution: string): string {
 export function renderPortfolioContactPage(portfolio: Portfolio, slug: string): string {
   const { settings } = portfolio;
   const details = [
-    settings.contactEmail ? `<a href="mailto:${escapeHtml(settings.contactEmail)}">${escapeHtml(settings.contactEmail)}</a>` : "",
-    settings.contactPhone ? `<a href="tel:${escapeHtml(settings.contactPhone.replace(/[^\d+]/g, ""))}">${escapeHtml(settings.contactPhone)}</a>` : "",
-    settings.contactCity ? `<span>${escapeHtml(settings.contactCity)}</span>` : "",
+    settings.contactEmail && settings.contactPageShowEmail ? `<a href="mailto:${escapeHtml(settings.contactEmail)}">${escapeHtml(settings.contactEmail)}</a>` : "",
+    settings.contactPhone && settings.contactPageShowPhone ? `<a href="tel:${escapeHtml(settings.contactPhone.replace(/[^\d+]/g, ""))}">${escapeHtml(settings.contactPhone)}</a>` : "",
+    settings.contactCity && settings.contactPageShowLocation ? `<span>${escapeHtml(settings.contactCity)}</span>` : "",
   ].filter(Boolean);
-  const socials = settings.socialLinks.length
+  const socials = settings.contactPageShowSocials && settings.socialLinks.length
     ? `<nav class="contact-page-socials" aria-label="Social links">${settings.socialLinks.map((link) => `<a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label || link.platform)}</a>`).join("")}</nav>`
     : "";
-  const contactForm = settings.contactEmail
+  const contactForm = settings.contactPageShowForm && settings.contactEmail
     ? `<form data-public-contact-form data-contact-email="${escapeHtml(settings.contactEmail)}">
         <label>Your name<input name="name" autocomplete="name" maxlength="100" required /></label>
         <label>Your email<input name="email" type="email" autocomplete="email" maxlength="254" required /></label>
@@ -317,7 +361,7 @@ export function renderPortfolioContactPage(portfolio: Portfolio, slug: string): 
         <button type="submit" class="portfolio-button">Send a message</button>
         <p class="contact-page-mailto-note">This opens your email app to send the message.</p>
       </form>`
-    : `<p class="contact-page-no-email">Contact form unavailable. Please use one of the contact links below.</p>`;
+    : settings.contactPageShowForm ? `<p class="contact-page-no-email">Contact form unavailable. Please use one of the contact links below.</p>` : "";
   return `
     <div class="public-site ${settings.flexibleLayout ? "flexible-layout" : ""} contact-page section-background-${settings.sectionBackgroundMode} ${cardHoverEffectClass(settings.cardHoverEffect)} ${navigationVariantClass(settings.nav)} ${homepageLayoutClass(settings.homepageLayout)} ${navigationLayoutClasses(settings.nav)} ${publicStyles.publicSiteClasses}">
       ${renderPublicNav(portfolio, slug)}
@@ -329,12 +373,12 @@ export function renderPortfolioContactPage(portfolio: Portfolio, slug: string): 
             ${settings.contactPageText.trim() ? `<p>${escapeHtml(settings.contactPageText)}</p>` : ""}
           </div>
         </section>
-        <section class="contact-page-content ${publicStyles.experiencePublicClasses}" aria-label="Contact information and message form">
+        ${details.length || socials || contactForm ? `<section class="contact-page-content ${publicStyles.experiencePublicClasses}" aria-label="Contact information and message form">
           <div class="${publicStyles.experienceContentPanelClasses}">
-            <div class="contact-page-details">${details.join("")}${socials}</div>
+            ${details.length || socials ? `<div class="contact-page-details">${details.join("")}${socials}</div>` : ""}
             ${contactForm}
           </div>
-        </section>
+        </section>` : ""}
         ${renderPortfolioFooter(portfolio, slug)}
       </main>
       <div id="public-modal"></div>
@@ -352,6 +396,7 @@ function renderAboutContact(settings: Portfolio["settings"]): string {
 }
 
 function renderAboutLanguages(settings: Portfolio["settings"]): string {
+  const buttonLayout = settings.aboutLanguageLayout === "buttons";
   const proficiencyLabels: Record<Portfolio["settings"]["languages"][number]["proficiency"], string> = {
     A1: "Beginner (A1)",
     A2: "Beginner (A2)",
@@ -364,13 +409,15 @@ function renderAboutLanguages(settings: Portfolio["settings"]): string {
     "native-rusty": "Native (rusty)",
   };
   const entries = settings.languages.map((language) => `
-    <article class="about-language-entry [display:flex] [justify-content:space-between] [gap:12px] [padding:12px] [border:1px_solid_color-mix(in_srgb,_var(--ink)_10%,_transparent)] [border-radius:var(--radius)] [background:color-mix(in_srgb,_var(--surface)_var(--section-container-opacity,_88%),_transparent)]">
-      <b>${escapeHtml(language.name)}</b><span class="[color:var(--muted)] [font-size:10px]">${proficiencyLabels[language.proficiency]}</span>
-    </article>
+    ${buttonLayout
+      ? `<span class="portfolio-button portfolio-skill-button [gap:6px] [&_small]:[color:var(--portfolio-button-hover-text,_#ffffff)] [&_small]:[font-size:.85em]">${escapeHtml(language.name)}${settings.aboutPageLanguageShowProficiency ? `<small>${proficiencyLabels[language.proficiency]}</small>` : ""}</span>`
+      : `<article class="about-language-entry [display:flex] [justify-content:space-between] [gap:12px] [padding:12px] [border:1px_solid_color-mix(in_srgb,_var(--ink)_10%,_transparent)] [border-radius:var(--radius)] [background:color-mix(in_srgb,_var(--surface)_var(--section-container-opacity,_88%),_transparent)]">
+          <b>${escapeHtml(language.name)}</b>${settings.aboutPageLanguageShowProficiency ? `<span class="[color:var(--muted)] [font-size:10px]">${proficiencyLabels[language.proficiency]}</span>` : ""}
+        </article>`}
   `).join("");
   return `<section class="about-languages about-languages-${settings.aboutLanguageLayout} ${publicStyles.experiencePublicClasses}" id="languages">
-    <div class="${publicStyles.publicSectionHeadingClasses} ${headingAlignmentClass(settings.aboutPageSectionHeadingAlignment)}"><div><h2>${escapeHtml(settings.aboutPageLanguagesHeading || "Languages")}</h2></div></div>
-    <div class="${publicStyles.experienceContentPanelClasses} [display:grid] [grid-template-columns:repeat(auto-fit,_minmax(min(100%,_220px),_1fr))] [gap:10px]">${entries}</div>
+    ${settings.aboutPageShowLanguagesHeading ? `<div class="${publicStyles.publicSectionHeadingClasses} ${headingAlignmentClass(settings.aboutPageSectionHeadingAlignment)}"><div><h2>${escapeHtml(settings.aboutPageLanguagesHeading || "Languages")}</h2></div></div>` : ""}
+    <div class="${publicStyles.experienceContentPanelClasses} ${buttonLayout ? "[display:flex] [flex-wrap:wrap] [gap:8px] [grid-template-columns:none]" : "[display:grid] [grid-template-columns:repeat(auto-fit,_minmax(min(100%,_220px),_1fr))] [gap:10px]"}">${entries}</div>
   </section>`;
 }
 
@@ -386,14 +433,15 @@ function renderHomepageAboutLanguages(settings: Portfolio["settings"]): string {
     native: "Native",
     "native-rusty": "Native (rusty)",
   };
-  const languages = settings.languages.map((language) => `
-    <article class="homepage-about-language">
-      <b>${escapeHtml(language.name)}</b><span>${proficiencyLabels[language.proficiency]}</span>
-    </article>
-  `).join("");
+  const buttonLayout = settings.homepageAboutLanguageLayout === "buttons";
+  const languages = settings.languages.map((language) => buttonLayout
+    ? `<span class="homepage-about-language-button portfolio-button [cursor:default]">${escapeHtml(language.name)}</span>`
+    : `<article class="homepage-about-language">
+        <b>${escapeHtml(language.name)}</b>${settings.homepageAboutLanguageShowProficiency ? `<span>${proficiencyLabels[language.proficiency]}</span>` : ""}
+      </article>`).join("");
   return `<section class="homepage-about-languages homepage-about-languages-${settings.homepageAboutLanguageLayout}">
-    <h3>${escapeHtml(settings.languagesHeading || "Languages")}</h3>
-    <div>${languages}</div>
+    ${settings.homepageAboutShowLanguagesHeading ? `<h3>${escapeHtml(settings.languagesHeading || "Languages")}</h3>` : ""}
+    <div class="${buttonLayout ? "[display:flex] [flex-wrap:wrap] [gap:8px]" : ""}">${languages}</div>
   </section>`;
 }
 
@@ -406,29 +454,39 @@ function renderAboutHobbies(settings: Portfolio["settings"]): string {
       || (settings.showHobbyDescriptions && Boolean(hobby.description.trim()))
     )),
   );
-  const mediaFor = (hobby: Portfolio["settings"]["hobbies"][number]) => [
-    ...(settings.showHobbyImages ? hobby.images.map((image) => `<img class="[mb:10px] [width:100%] [break-inside:avoid] [border-radius:var(--radius)] [object-fit:cover]" src="${escapeHtml(image)}" alt="${escapeHtml(hobby.name)}" loading="lazy" />`) : []),
-    ...(settings.showHobbyImages ? hobby.videos.map((video) => {
+  const mediaFor = (hobby: Portfolio["settings"]["hobbies"][number], allMedia = false) => {
+    if (!settings.showHobbyImages) return [];
+    const renderImage = (image: string) => `<img class="[mb:10px] [width:100%] [break-inside:avoid] [border-radius:var(--radius)] [object-fit:cover]" src="${escapeHtml(image)}" alt="${escapeHtml(hobby.name)}" loading="lazy" />`;
+    const renderVideo = (video: string) => {
       const url = youtubeEmbedUrl(video);
       return url
         ? `<iframe class="about-hobby-video" src="${escapeHtml(url)}" title="${escapeHtml(hobby.name)} video" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`
         : "";
-    }) : []),
-  ].filter(Boolean);
+    };
+    if (!allMedia) {
+      const image = hobby.images[hobby.bannerImageIndex ?? 0] ?? hobby.images[0];
+      return image ? [renderImage(image)] : hobby.videos.slice(0, 1).map(renderVideo).filter(Boolean);
+    }
+    return [
+      ...hobby.images.map(renderImage),
+      ...hobby.videos.map(renderVideo),
+    ].filter(Boolean);
+  };
   const heading = `<div class="${publicStyles.publicSectionHeadingClasses} ${headingAlignmentClass(settings.aboutPageSectionHeadingAlignment)}"><div><h2>${escapeHtml(settings.aboutPageHobbiesHeading || "Things I enjoy")}</h2></div></div>`;
   const galleryContent = settings.aboutHobbyLayout === "masonry"
-    ? `<div class="about-hobby-masonry [columns:3_180px] [column-gap:10px]">${items.flatMap(mediaFor).join("")}</div>`
+    ? `<div class="about-hobby-masonry [columns:3_180px] [column-gap:10px]">${items.flatMap((hobby) => mediaFor(hobby, true)).join("")}</div>`
     : settings.aboutHobbyLayout === "compact"
       ? `<div class="[display:grid] [gap:12px]">${items.map((hobby) => `<article class="[display:flex] [align-items:center] [gap:12px]">${settings.showHobbyImages ? mediaFor(hobby)[0] ?? "" : ""}<div>${settings.showHobbyNames ? `<h3 class="[margin:0] [font-family:var(--serif)] [font-size:16px] [font-weight:500]">${escapeHtml(hobby.name)}</h3>` : ""}${settings.showHobbyDescriptions && hobby.description ? `<p class="[margin:4px_0_0] [color:var(--muted)] [font-size:10px] [line-height:1.6]">${escapeHtml(hobby.description)}</p>` : ""}</div></article>`).join("")}</div>`
       : `<div class="[display:grid] [grid-template-columns:repeat(auto-fit,_minmax(min(100%,_220px),_1fr))] [gap:14px]">${items.map((hobby) => `<article class="[display:grid] [align-content:start] [gap:8px]">${settings.showHobbyImages && (hobby.images.length || hobby.videos.length) ? `<div class="[display:grid] [grid-template-columns:repeat(auto-fit,_minmax(70px,_1fr))] [gap:4px]">${mediaFor(hobby).map((media) => `<div class="about-hobby-media-item">${media}</div>`).join("")}</div>` : ""}${settings.showHobbyNames ? `<h3 class="[margin:0] [font-family:var(--serif)] [font-size:18px] [font-weight:500]">${escapeHtml(hobby.name)}</h3>` : ""}${settings.showHobbyDescriptions && hobby.description ? `<p class="[margin:0] [color:var(--muted)] [font-size:11px] [line-height:1.6]">${escapeHtml(hobby.description)}</p>` : ""}</article>`).join("")}</div>`;
   const intro = settings.hobbiesDescription.trim()
     ? `<p class="hobbies-about-description">${escapeHtml(settings.hobbiesDescription)}</p>`
     : "";
-  return `<section class="about-hobby-gallery ${publicStyles.experiencePublicClasses}" id="hobbies">${heading}<div class="${publicStyles.experienceContentPanelClasses}">${intro}${galleryContent}</div></section>`;
+  return `<section class="about-hobby-gallery ${publicStyles.experiencePublicClasses}" id="hobbies">${heading}<div class="${publicStyles.experienceContentPanelClasses}">${intro}<div class="about-hobby-gallery-content">${galleryContent}</div></div></section>`;
 }
 
 function renderAboutSkills(portfolio: Portfolio, slug: string): string {
   const { settings } = portfolio;
+  const buttonLayout = settings.aboutSkillLayout === "buttons";
   const visibleSkills = settings.skillCatalog.filter((skill) => {
     const section = settings.skillSections.find((item) => item.id === skill.sectionId);
     return !section || section.showOnAboutPage;
@@ -438,7 +496,7 @@ function renderAboutSkills(portfolio: Portfolio, slug: string): string {
       ...settings.skillSections.filter((section) => section.showOnAboutPage).map((section) => ({
       id: section.id,
       name: section.name,
-      description: section.description,
+      description: settings.aboutPageSkillShowGroupDescriptions ? section.description : "",
       skills: visibleSkills.filter((skill) => skill.sectionId === section.id),
       })).filter((section) => section.skills.length),
       {
@@ -452,7 +510,9 @@ function renderAboutSkills(portfolio: Portfolio, slug: string): string {
   const cards = groups.map((group) => `
     <section class="[display:grid] [align-content:start] [gap:10px]">
       ${group.name ? `<div><h3 class="[margin:0] [font-family:var(--serif)] [font-size:19px] [font-weight:500]">${escapeHtml(group.name)}</h3>${group.description ? `<p class="[margin:4px_0_0] [color:var(--muted)] [font-size:11px]">${escapeHtml(group.description)}</p>` : ""}</div>` : ""}
-      ${group.skills.map((skill) => {
+      ${buttonLayout
+        ? `<div class="[display:flex] [flex-wrap:wrap] [gap:8px]">${group.skills.map((skill) => `<span class="portfolio-button portfolio-skill-button">${escapeHtml(skill.name)}</span>`).join("")}</div>`
+        : group.skills.map((skill) => {
         const projects = portfolio.projects.filter((project) => project.skillIds?.includes(skill.id));
         const roles = settings.experience.filter((experience) => experience.skillIds?.includes(skill.id));
         const education = settings.education.filter((item) => item.skillIds?.includes(skill.id));
@@ -468,16 +528,16 @@ function renderAboutSkills(portfolio: Portfolio, slug: string): string {
           ...certifications.map((item) => `<span>${escapeHtml(item.name)}</span>`),
         ];
         return `<article class="about-skill-card [display:grid] [gap:7px] [padding:12px] [border:1px_solid_color-mix(in_srgb,_var(--ink)_10%,_transparent)] [border-radius:var(--radius)] [background:color-mix(in_srgb,_var(--surface)_var(--section-container-opacity,_88%),_transparent)]">
-          <div class="[display:flex] [justify-content:space-between] [gap:8px]"><b>${escapeHtml(skill.name)}</b><span class="[color:var(--muted)] [font-size:10px]">${skill.proficiency}/5</span></div>
-          <span class="about-skill-meter" role="img" aria-label="${skill.proficiency} out of 5 proficiency"><i style="width:${skill.proficiency * 20}%"></i></span>
-          ${related.length ? `<div class="[display:flex] [flex-wrap:wrap] [gap:6px_10px] [font-size:10px]"><span class="[color:var(--muted)]">Related work:</span>${related.join("")}</div>` : ""}
+          <div class="[display:flex] [justify-content:space-between] [gap:8px]"><b>${escapeHtml(skill.name)}</b>${settings.aboutPageSkillShowProficiency ? `<span class="[color:var(--muted)] [font-size:10px]">${skill.proficiency}/5</span>` : ""}</div>
+          ${settings.aboutPageSkillShowProficiency ? `<span class="about-skill-meter" role="img" aria-label="${skill.proficiency} out of 5 proficiency"><i style="width:${skill.proficiency * 20}%"></i></span>` : ""}
+          ${settings.aboutPageSkillShowRelatedWork && related.length ? `<div class="[display:flex] [flex-wrap:wrap] [gap:6px_10px] [font-size:10px]"><span class="[color:var(--muted)]">Related work:</span>${related.join("")}</div>` : ""}
         </article>`;
       }).join("")}
     </section>
   `).join("");
-  return `<section class="about-skills-overview about-skills-${settings.aboutSkillLayout} ${publicStyles.experiencePublicClasses}" id="skills">
-    <div class="${publicStyles.publicSectionHeadingClasses} ${headingAlignmentClass(settings.aboutPageSectionHeadingAlignment)}"><div><h2>${escapeHtml(settings.aboutPageSkillsHeading || "Skills")}</h2></div></div>
-    <div class="${publicStyles.experienceContentPanelClasses} [display:grid] [grid-template-columns:repeat(auto-fit,_minmax(min(100%,_260px),_1fr))] [gap:18px]">${cards}</div>
+  return `<section class="about-skills-overview about-skills-${settings.aboutSkillLayout} about-page-skills-background-${settings.aboutPageSkillsBackground ? "on" : "off"} about-page-skills-border-${settings.aboutPageSkillsBorder ? "on" : "off"} ${publicStyles.experiencePublicClasses}" id="skills">
+    ${settings.aboutPageShowSkillsHeading ? `<div class="${publicStyles.publicSectionHeadingClasses} ${headingAlignmentClass(settings.aboutPageSectionHeadingAlignment)}"><div><h2>${escapeHtml(settings.aboutPageSkillsHeading || "Skills")}</h2></div></div>` : ""}
+    <div class="${publicStyles.experienceContentPanelClasses} ${buttonLayout ? "[grid-template-columns:minmax(0,_1fr)]" : "[display:grid] [grid-template-columns:repeat(auto-fit,_minmax(min(100%,_260px),_1fr))] [gap:18px]"}">${cards}</div>
   </section>`;
 }
 
@@ -527,21 +587,29 @@ function renderEducationSection(items: Portfolio["settings"]["education"], portf
 function renderHobbiesSection(items: Portfolio["settings"]["hobbies"], portfolio: Portfolio): string {
   const { settings } = portfolio;
   if (settings.hobbiesLayout === "masonry" && !items.some((item) => item.images.length || item.videos.length)) return "";
+  const renderVideo = (item: Portfolio["settings"]["hobbies"][number], video: string, masonry = false) => {
+    const embedUrl = youtubeEmbedUrl(video);
+    return embedUrl
+      ? `<iframe class="${masonry ? "hobby-masonry-video" : "hobby-card-video"}" src="${escapeHtml(embedUrl)}" title="${escapeHtml(item.name)} video" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`
+      : "";
+  };
   const mediaTiles = (item: Portfolio["settings"]["hobbies"][number], masonry = false): string[] => {
     const showMedia = settings.showHobbyImages || masonry;
     if (!showMedia) return [];
     return [
       ...item.images.map((image) => `<img class="${masonry ? "hobby-masonry-image" : "hobby-card-image"}" src="${escapeHtml(image)}" alt="${escapeHtml(item.name)}" loading="lazy" />`),
-      ...item.videos.map((video) => {
-        const embedUrl = youtubeEmbedUrl(video);
-        return embedUrl
-          ? `<iframe class="${masonry ? "hobby-masonry-video" : "hobby-card-video"}" src="${escapeHtml(embedUrl)}" title="${escapeHtml(item.name)} video" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>`
-          : "";
-      }),
+      ...item.videos.map((video) => renderVideo(item, video, masonry)),
     ].filter(Boolean);
   };
-  const renderCardMedia = (item: Portfolio["settings"]["hobbies"][number], height: number) => {
-    const tiles = mediaTiles(item);
+  const bannerTile = (item: Portfolio["settings"]["hobbies"][number]): string => {
+    if (!settings.showHobbyImages) return "";
+    const image = item.images[item.bannerImageIndex ?? 0] ?? item.images[0];
+    if (image) return `<img class="hobby-card-image" src="${escapeHtml(image)}" alt="${escapeHtml(item.name)}" loading="lazy" />`;
+    const video = item.videos[0];
+    return video ? renderVideo(item, video) : "";
+  };
+  const renderCardMedia = (item: Portfolio["settings"]["hobbies"][number], height: number, allMedia = false) => {
+    const tiles = allMedia ? mediaTiles(item) : [bannerTile(item)].filter(Boolean);
     return tiles.length
       ? `<div class="hobby-card-media" style="--hobby-media-height:${height}px">${tiles.join("")}</div>`
       : "";
@@ -551,7 +619,7 @@ function renderHobbiesSection(items: Portfolio["settings"]["hobbies"], portfolio
     : "";
   const alternating = settings.hobbiesLayout === "alternating"
     ? `<div class="hobby-alternating-list">${items.map((item) => {
-      const media = mediaTiles(item)[0] ?? "";
+      const media = bannerTile(item);
       return `<article class="hobby-alternating-item ${media ? "has-media" : "text-only"}">${media ? `<div class="hobby-alternating-media">${media}</div>` : ""}<div class="hobby-alternating-copy">${settings.showHobbyNames ? `<h3>${escapeHtml(item.name)}</h3>` : ""}${settings.showHobbyDescriptions && item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}</div></article>`;
     }).join("")}</div>`
     : "";
@@ -563,7 +631,7 @@ function renderHobbiesSection(items: Portfolio["settings"]["hobbies"], portfolio
   const cards = settings.hobbiesLayout !== "alternating" && settings.hobbiesLayout !== "masonry"
     ? `<div class="hobby-card-grid [display:grid] ${layoutClasses} [gap:10px]">${items.map((item) => {
       const mediaHeight = settings.hobbiesLayout === "gallery" ? 190 : settings.hobbiesLayout === "compact" ? 75 : 125;
-      return `<article class="hobby-card">${renderCardMedia(item, mediaHeight)}${settings.showHobbyNames || (settings.showHobbyDescriptions && item.description) ? `<div class="hobby-card-copy">${settings.showHobbyNames ? `<h3>${escapeHtml(item.name)}</h3>` : ""}${settings.showHobbyDescriptions && item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}</div>` : ""}</article>`;
+      return `<article class="hobby-card">${renderCardMedia(item, mediaHeight, settings.hobbiesLayout === "gallery")}${settings.showHobbyNames || (settings.showHobbyDescriptions && item.description) ? `<div class="hobby-card-copy">${settings.showHobbyNames ? `<h3>${escapeHtml(item.name)}</h3>` : ""}${settings.showHobbyDescriptions && item.description ? `<p>${escapeHtml(item.description)}</p>` : ""}</div>` : ""}</article>`;
     }).join("")}</div>`
     : "";
   return `

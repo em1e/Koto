@@ -45,8 +45,9 @@ export function renderProfileSettingsSections(portfolio: Portfolio, account: { u
           </div>
           <label>Confirm new password<input name="confirmNewPassword" type="password" autocomplete="new-password" minlength="12" /></label>
           <p class="[margin:0] [color:var(--muted)] [font-size:10px]">Enter your current password to save account changes. Leave the new password blank to keep it.</p>
-        <details class="profile-subsection [display:grid] [gap:16px]">
-          <summary class="${editorStyles.sectionTitleClasses}"><h2>Contacts and links</h2><i aria-hidden="true"></i></summary>
+        <details class="settings-subtopic">
+          <summary class="${editorStyles.sectionTitleClasses}"><h3>Contacts and links</h3><i aria-hidden="true"></i></summary>
+          <div class="settings-subtopic-content">
           <label>City or location<input name="contactCity" value="${escapeHtml(settings.contactCity)}" maxlength="100" placeholder="Portland, Oregon" /></label>
           <label>Phone number<input name="contactPhone" type="tel" value="${escapeHtml(settings.contactPhone)}" placeholder="+1 555 010 1234" /></label>
           <p class="[margin:0] [color:var(--muted)] [font-size:10px]">The account email above is also used as your public contact email.</p>
@@ -60,23 +61,16 @@ export function renderProfileSettingsSections(portfolio: Portfolio, account: { u
           <input type="hidden" name="resumeFilenameStored" value="${escapeHtml(settings.resumeFilename)}" />
           ${resumePreview}
           <label>Resume button text<input name="resumeLabel" value="${escapeHtml(settings.resumeLabel)}" maxlength="60" /></label>
+          </div>
         </details>
       `)}
   `;
 }
 
-function renderProfileToggle(name: keyof Settings, label: string, checked: boolean): string {
-  return `<label class="checkbox-setting [display:flex] [align-items:center] [gap:8px]"><input name="${name}" type="checkbox" ${checked ? "checked" : ""} />${label}</label>`;
-}
-
-function profileSelectOptions<T extends string>(choices: readonly T[], selected: T): string {
-  return choices.map((value) => `<option value="${value}" ${selected === value ? "selected" : ""}>${value[0]!.toUpperCase()}${value.slice(1).replace("-", " ")}</option>`).join("");
-}
-
 export function renderSkillsTab(settings: Settings): string {
   return `
     <section class="${editorStyles.tabPageClasses}">
-      <div class="${editorStyles.pageHeadingClasses}"><div><h1>Skills</h1><p>Organize skills, set proficiency, and choose where each section appears.</p></div></div>
+      <div class="${editorStyles.pageHeadingClasses}"><div><h1>Skills</h1><p>Organize skills, set proficiency, and group related skills.</p></div></div>
       <form data-form="skills" class="settings-form ${editorStyles.settingsFormClasses}">
         ${profileGroup("Skills", `
           <p class="[margin:0] [color:var(--muted)] [font-size:10px]">Create skills once, group them into sections, set proficiency, then connect them to projects, categories, experience, education, and certifications.</p>
@@ -85,24 +79,6 @@ export function renderSkillsTab(settings: Settings): string {
           <div class="skill-catalog-list [display:grid] [gap:10px]">${settings.skillCatalog.map((skill, index) => renderSkill(skill, settings.skillSections, index, settings.skillCatalog.length)).join("")}</div>
           <button type="button" class="${buttonStyles.outlineButtonClasses}" data-action="add-skill">+ Add a skill</button>
         `, true)}
-        ${profileGroup("Homepage skill display", `
-          ${renderProfileToggle("showSkills", "Show skills on homepage", settings.showSkills)}
-          <label>Skills heading<input name="skillsHeading" value="${escapeHtml(settings.skillsHeading)}" maxlength="60" /></label>
-          <label>Skill display<select name="homepageAboutSkillDisplay">${profileSelectOptions(["bubbles", "proficiency-bars"], settings.homepageAboutSkillDisplay)}</select></label>
-          <label>Skill arrangement<select name="homepageSkillGrouping">${profileSelectOptions(["flat", "sections"], settings.homepageSkillGrouping)}</select></label>
-          <div class="conditional-settings [display:grid] [gap:13px]" data-visible-when="homepageAboutSkillDisplay:proficiency-bars">
-            ${renderProfileToggle("homepageAboutSkillShowProficiency", "Show proficiency labels", settings.homepageAboutSkillShowProficiency)}
-          </div>
-          <div class="conditional-settings [display:grid] [gap:13px]" data-visible-when="homepageAboutSkillDisplay:bubbles">
-            <label class="range-label">Space between skills <output>${settings.homepageAboutSkillGap}px</output><input name="homepageAboutSkillGap" type="range" min="0" max="24" step="1" value="${settings.homepageAboutSkillGap}" /></label>
-          </div>
-        `)}
-        ${profileGroup("About page skills", `
-          ${renderProfileToggle("showAboutPageSkills", "Show skills on About page", settings.showAboutPageSkills)}
-          <label>Section heading<input name="aboutPageSkillsHeading" value="${escapeHtml(settings.aboutPageSkillsHeading)}" maxlength="60" /></label>
-          <label>Skills layout<select name="aboutSkillLayout">${profileSelectOptions(["cards", "compact"], settings.aboutSkillLayout)}</select></label>
-          <label>Skill arrangement<select name="aboutPageSkillGrouping">${profileSelectOptions(["flat", "sections"], settings.aboutPageSkillGrouping)}</select></label>
-        `)}
         <button class="${buttonStyles.saveAppearanceBottomButtonClasses}" type="submit">Save skills</button>
       </form>
     </section>
@@ -118,16 +94,6 @@ export function renderLanguagesTab(settings: Settings): string {
           <div class="language-list [display:grid] [gap:10px]">${settings.languages.map(renderLanguage).join("")}</div>
           <button type="button" class="${buttonStyles.outlineButtonClasses}" data-action="add-language">+ Add a language</button>
         `, true)}
-        ${profileGroup("Homepage language display", `
-          ${renderProfileToggle("showLanguagesInAbout", "Show languages on homepage", settings.showLanguagesInAbout)}
-          <label>Languages heading<input name="languagesHeading" value="${escapeHtml(settings.languagesHeading)}" maxlength="60" /></label>
-          <label>Languages layout<select name="homepageAboutLanguageLayout">${profileSelectOptions(["cards", "compact"], settings.homepageAboutLanguageLayout)}</select></label>
-        `)}
-        ${profileGroup("About page languages", `
-          ${renderProfileToggle("showAboutPageLanguages", "Show languages on About page", settings.showAboutPageLanguages)}
-          <label>Section heading<input name="aboutPageLanguagesHeading" value="${escapeHtml(settings.aboutPageLanguagesHeading)}" maxlength="60" /></label>
-          <label>Languages layout<select name="aboutLanguageLayout">${profileSelectOptions(["cards", "compact"], settings.aboutLanguageLayout)}</select></label>
-        `)}
         <button class="${buttonStyles.saveAppearanceBottomButtonClasses}" type="submit">Save languages</button>
       </form>
     </section>
@@ -202,39 +168,13 @@ export function renderNewSkillSection(): string {
   return renderSkillSection({ id: newId(), name: "", description: "", showOnHomepage: true, showOnAboutPage: true });
 }
 
-export function collectSkillsContent(form: HTMLFormElement, settings: Settings): Partial<Settings> {
+export function collectSkillsContent(form: HTMLFormElement): Partial<Settings> {
   const { skillCatalog, skillSections } = collectSkillCollections(form);
-  const data = new FormData(form);
-  return {
-    skills: skillCatalog.map((skill) => skill.name),
-    skillCatalog,
-    skillSections,
-    showSkills: data.get("showSkills") === "on",
-    skillsHeading: form.elements.namedItem("skillsHeading") ? value(form, "skillsHeading") : settings.skillsHeading,
-    showSkillsHeading: Boolean(value(form, "skillsHeading")),
-    homepageAboutSkillDisplay: String(data.get("homepageAboutSkillDisplay") || settings.homepageAboutSkillDisplay) as Settings["homepageAboutSkillDisplay"],
-    homepageAboutSkillShowProficiency: data.get("homepageAboutSkillShowProficiency") === "on",
-    homepageAboutSkillGap: Number(data.get("homepageAboutSkillGap") ?? settings.homepageAboutSkillGap),
-    homepageSkillGrouping: String(data.get("homepageSkillGrouping") || settings.homepageSkillGrouping) as Settings["homepageSkillGrouping"],
-    showAboutPageSkills: data.get("showAboutPageSkills") === "on",
-    aboutPageSkillsHeading: value(form, "aboutPageSkillsHeading"),
-    aboutSkillLayout: String(data.get("aboutSkillLayout") || settings.aboutSkillLayout) as Settings["aboutSkillLayout"],
-    aboutPageSkillGrouping: String(data.get("aboutPageSkillGrouping") || settings.aboutPageSkillGrouping) as Settings["aboutPageSkillGrouping"],
-  };
+  return { skills: skillCatalog.map((skill) => skill.name), skillCatalog, skillSections };
 }
 
-export function collectLanguagesContent(form: HTMLFormElement, settings: Settings): Partial<Settings> {
-  const languages = collectLanguageEntries(form);
-  const data = new FormData(form);
-  return {
-    languages,
-    showLanguagesInAbout: data.get("showLanguagesInAbout") === "on",
-    languagesHeading: form.elements.namedItem("languagesHeading") ? value(form, "languagesHeading") : settings.languagesHeading,
-    homepageAboutLanguageLayout: String(data.get("homepageAboutLanguageLayout") || settings.homepageAboutLanguageLayout) as Settings["homepageAboutLanguageLayout"],
-    showAboutPageLanguages: data.get("showAboutPageLanguages") === "on",
-    aboutPageLanguagesHeading: value(form, "aboutPageLanguagesHeading"),
-    aboutLanguageLayout: String(data.get("aboutLanguageLayout") || settings.aboutLanguageLayout) as Settings["aboutLanguageLayout"],
-  };
+export function collectLanguagesContent(form: HTMLFormElement): Partial<Settings> {
+  return { languages: collectLanguageEntries(form) };
 }
 
 export async function collectProfileContent(form: HTMLFormElement, settings: Settings): Promise<Partial<Settings>> {

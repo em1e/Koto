@@ -449,8 +449,8 @@ export const featuredCopyClasses = [
 
 export const proofContentClasses = [
   "proof-content [padding-top:18px]",
-  "[border-top:1px_solid_color-mix(in_srgb,_var(--ink)_9%,_transparent)] [text-align:left]",
-  "[.featured-copy_&]:[text-align:center] [.featured-copy_&_h3]:[margin-top:18px]",
+  "[border-top:1px_solid_color-mix(in_srgb,_var(--ink)_9%,_transparent)]",
+  "[.featured-copy_&_h3]:[margin-top:18px]",
   "[&_h3]:[margin:14px_0_7px] [&_h3]:[font-family:var(--serif)] [&_h3]:[font-size:17px]",
   "[&_h3]:[font-weight:500] [&_p]:[margin:0_0_10px] [&_p]:[color:var(--muted)]",
   "[&_p]:[font-size:10px] [&_p]:[line-height:1.8] [&_p]:[white-space:pre-line]",

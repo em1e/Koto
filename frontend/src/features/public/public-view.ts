@@ -76,7 +76,7 @@ export function bindPublicContact(root: HTMLElement): void {
       const replyTo = String(data.get("email") ?? "").trim();
       const message = String(data.get("message") ?? "").trim();
       const subject = `Portfolio contact from ${name}`;
-      const body = `Name: ${name}\nEmail: ${replyTo}\n\n${message}`;
+      const body = `${message}\n\n— ${name} <${replyTo}>`;
       window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
     });
   });

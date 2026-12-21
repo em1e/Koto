@@ -18,6 +18,7 @@ import {
 } from "./categories";
 import {
   applySettingsValues,
+  applyLayoutTemplate,
   bindSettingsPreview,
   collectAboutPageSettings,
   collectSettings,
@@ -81,6 +82,7 @@ export function startEditor(
   let saveState: "saved" | "saving" | "error" = "saved";
   let saveQueue = Promise.resolve();
   let saveVersion = 0;
+  let toastTimeout: number | undefined;
 
   // draw the editor shell and active tab
   function render(): void {
@@ -231,12 +233,41 @@ export function startEditor(
     const root = app.querySelector<HTMLDivElement>("#toast-root");
     if (!root) return;
     root.innerHTML = `<div class="toast [position:fixed] [z-index:20] [right:25px] [bottom:25px] [padding:12px_17px] [border:1px_solid_#e7dfd7] [border-radius:8px] [background:white] [box-shadow:0_7px_25px_#30282015] [color:#5e574f] [font-size:11px]">${escapeHtml(message)}</div>`;
-    window.setTimeout(() => root.replaceChildren(), 3500);
+    if (toastTimeout !== undefined) window.clearTimeout(toastTimeout);
+    toastTimeout = window.setTimeout(() => {
+      root.replaceChildren();
+      toastTimeout = undefined;
+    }, 3500);
   }
 
   // clear the currently open dialog
   function closeModal(): void {
+    app.querySelectorAll<HTMLImageElement>("#modal-root img[data-hobby-preview-url]").forEach((image) => {
+      URL.revokeObjectURL(image.dataset.hobbyPreviewUrl ?? "");
+    });
     app.querySelector<HTMLDivElement>("#modal-root")?.replaceChildren();
+  }
+
+  function renderHobbyUploadPreviews(form: HTMLFormElement, input: HTMLInputElement): void {
+    const container = form.querySelector<HTMLElement>("[data-hobby-upload-previews]");
+    if (!container) return;
+    container.querySelectorAll<HTMLImageElement>("img[data-hobby-preview-url]").forEach((image) => {
+      URL.revokeObjectURL(image.dataset.hobbyPreviewUrl ?? "");
+    });
+    const selected = form.querySelector<HTMLInputElement>('[name="bannerImage"]:checked')?.value ?? "";
+    const hasSavedImages = form.querySelector(".saved-profile-images img") !== null;
+    container.innerHTML = [...(input.files ?? [])].map((file, index) => {
+      const url = URL.createObjectURL(file);
+      const value = `upload:${index}`;
+      const checked = selected === value || (!selected && !hasSavedImages && index === 0);
+      return `
+        <label class="[position:relative] [display:grid] [gap:4px] [padding:3px] [border:1px_solid_var(--line)] [border-radius:7px] [background:#fff] [cursor:pointer] [&:has(input:checked)]:[border-color:var(--accent)] [&:has(input:checked)]:[box-shadow:0_0_0_2px_color-mix(in_srgb,_var(--accent)_15%,_transparent)] [&:focus-within]:[outline:2px_solid_var(--accent)] [&:focus-within]:[outline-offset:2px]">
+          <input class="[position:absolute] [width:1px] [height:1px] [opacity:0]" type="radio" name="bannerImage" value="${value}" ${checked ? "checked" : ""} />
+          <img class="[display:block] [width:80px] [height:64px] [border-radius:6px] [object-fit:cover]" src="${escapeHtml(url)}" data-hobby-preview-url="${escapeHtml(url)}" alt="Use new image ${index + 1} as the card banner" />
+          <span class="[color:#625c55] [font-size:9px] [text-align:center]">New image ${index + 1}</span>
+        </label>
+      `;
+    }).join("");
   }
 
   function updateHomeSectionOrder(form: HTMLFormElement, list: HTMLOListElement): void {
@@ -890,7 +921,7 @@ export function startEditor(
       }
     } else if (form.dataset.form === "skills") {
       try {
-        portfolio.settings = { ...portfolio.settings, ...collectSkillsContent(form, portfolio.settings) };
+        portfolio.settings = { ...portfolio.settings, ...collectSkillsContent(form) };
       } catch (error) {
         notify(error instanceof Error ? error.message : "The skills could not be saved.");
         return;
@@ -905,7 +936,7 @@ export function startEditor(
       portfolio.settings.certifications.forEach((item) => { item.skillIds = retainKnownSkills(item.skillIds); });
     } else if (form.dataset.form === "languages") {
       try {
-        portfolio.settings = { ...portfolio.settings, ...collectLanguagesContent(form, portfolio.settings) };
+        portfolio.settings = { ...portfolio.settings, ...collectLanguagesContent(form) };
       } catch (error) {
         notify(error instanceof Error ? error.message : "The languages could not be saved.");
         return;
@@ -960,6 +991,12 @@ export function startEditor(
   app.addEventListener("click", (event) => {
     const target = event.target;
     if (!(target instanceof HTMLElement)) return;
+    const layoutTemplate = target.closest<HTMLButtonElement>("[data-layout-template]");
+    if (layoutTemplate?.dataset.layoutTemplate) {
+      const form = layoutTemplate.closest<HTMLFormElement>("form");
+      if (form) applyLayoutTemplate(form, layoutTemplate.dataset.layoutTemplate);
+      return;
+    }
     if (!target.closest(".category-row-actions")) {
       app.querySelectorAll<HTMLElement>(".category-actions-menu").forEach((menu) => { menu.hidden = true; });
       app.querySelectorAll<HTMLButtonElement>(".category-menu-trigger").forEach((button) => button.setAttribute("aria-expanded", "false"));
@@ -1131,6 +1168,11 @@ export function startEditor(
   app.addEventListener("dragend", () => { draggedSectionId = null; });
   app.addEventListener("change", (event) => {
     const target = event.target;
+    if (target instanceof HTMLInputElement && target.type === "file" && target.dataset.field === "evidenceFiles") {
+      const form = target.closest<HTMLFormElement>("form");
+      if (form?.dataset.tab === "hobbies") renderHobbyUploadPreviews(form, target);
+      return;
+    }
     if (target instanceof HTMLInputElement && target.name === "useCustomPopupCoverHeight") {
       const height = target.closest("form")?.querySelector<HTMLInputElement>('[name="popupCoverHeight"]');
       if (height) height.disabled = !target.checked;

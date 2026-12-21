@@ -43,7 +43,10 @@ export function renderProfileTab(tab: ProfileTab, portfolio: Portfolio): string 
     : tab === "education"
       ? [...portfolio.settings.education].sort((a, b) => (b.startDate || b.endDate).localeCompare(a.startDate || a.endDate)).map((item) => renderProfileCard(tab, item, item.qualification || item.institution, item.institution, item.description, item.evidenceImages, [item.startDate, item.endDate].filter(Boolean).join(" – "))).join("")
       : tab === "hobbies"
-        ? portfolio.settings.hobbies.map((item) => renderProfileCard(tab, item, item.name, "", item.description, item.images, "")).join("")
+      ? portfolio.settings.hobbies.map((item) => {
+        const bannerImage = item.images[item.bannerImageIndex ?? 0] ?? item.images[0];
+        return renderProfileCard(tab, item, item.name, "", item.description, bannerImage ? [bannerImage] : [], "");
+      }).join("")
         : [...portfolio.settings.certifications].sort((a, b) => b.date.localeCompare(a.date)).map((item) => renderProfileCard(tab, item, item.name, item.issuer, item.description, item.evidenceImages, item.date)).join("");
 
   return `
@@ -203,6 +206,7 @@ export async function collectProfileEntry(form: HTMLFormElement, tab: ProfileTab
     name: valueOf(form, "name"),
     description: valueOf(form, "description"),
     images,
+    ...(images.length ? { bannerImageIndex: getHobbyBannerImageIndex(form, images) } : {}),
     videos: [...new Set(valueOf(form, "videos").split(/\r?\n/).map((url) => url.trim()).filter(Boolean))].map((url) => {
       if (!youtubeEmbedUrl(url)) throw new Error("Hobby videos must be valid YouTube links.");
       return url;
@@ -273,10 +277,49 @@ function renderHobbyForm(item: Hobby): string {
   return `
     ${profileInput("Name", "name", item.name, "Gardening", "text", true)}
     <label>Description <span class="optional [display:inline] [margin-left:5px] [color:#aaa39a] [font-size:9px] [font-weight:400]">optional</span><textarea data-field="description" rows="3" placeholder="What you enjoy about it">${escapeHtml(item.description)}</textarea></label>
-    ${renderSavedImages(item.images, "hobby images")}
+    ${renderHobbyImages(item.images, item.bannerImageIndex)}
     ${imageUpload("Images (optional)")}
     <label>YouTube videos <span class="optional [display:inline] [margin-left:5px] [color:#aaa39a] [font-size:9px] [font-weight:400]">one link per line</span><textarea data-field="videos" rows="3" placeholder="https://youtu.be/...">${escapeHtml((item.videos ?? []).join("\n"))}</textarea></label>
   `;
+}
+
+function renderHobbyImages(images: string[], bannerImageIndex?: number): string {
+  const selectedIndex = Number.isInteger(bannerImageIndex) && (bannerImageIndex ?? -1) >= 0 && (bannerImageIndex ?? -1) < images.length
+    ? bannerImageIndex
+    : 0;
+  return `
+    <fieldset class="[display:grid] [gap:8px] [margin:0] [padding:0] [border:0]">
+      <legend class="[margin-bottom:2px] [color:#625c55] [font-size:10px] [font-weight:600]">Choose the card banner image</legend>
+      <div class="saved-profile-images [display:flex] [flex-wrap:wrap] [gap:8px]" aria-label="Saved hobby images">
+        ${images.map((src, index) => `
+          <div class="existing-media-item [position:relative] [width:80px]">
+            <label class="[position:relative] [display:grid] [gap:4px] [padding:3px] [border:1px_solid_var(--line)] [border-radius:7px] [background:#fff] [cursor:pointer] [&:has(input:checked)]:[border-color:var(--accent)] [&:has(input:checked)]:[box-shadow:0_0_0_2px_color-mix(in_srgb,_var(--accent)_15%,_transparent)] [&:focus-within]:[outline:2px_solid_var(--accent)] [&:focus-within]:[outline-offset:2px]">
+              <input class="[position:absolute] [width:1px] [height:1px] [opacity:0]" type="radio" name="bannerImage" value="${escapeHtml(src)}" ${index === selectedIndex ? "checked" : ""} />
+              <img class="[display:block] [width:80px] [height:64px] [border-radius:6px] [object-fit:cover]" src="${escapeHtml(src)}" alt="Use image ${index + 1} as the card banner" />
+              <span class="[color:#625c55] [font-size:9px] [text-align:center]">Image ${index + 1}</span>
+            </label>
+            <button type="button" class="[position:absolute] [top:3px] [right:3px] [width:22px] [height:22px] [border:0] [border-radius:50%] [background:#302d29cc] [color:white] [cursor:pointer]" data-action="remove-existing-image" aria-label="Remove image ${index + 1}">×</button>
+          </div>
+        `).join("")}
+      </div>
+      <div class="[display:flex] [flex-wrap:wrap] [gap:8px]" data-hobby-upload-previews aria-label="New hobby image previews"></div>
+      ${images.length ? "" : `<span class="[color:var(--muted)] [font-size:9px]">Upload images below to choose a card banner.</span>`}
+    </fieldset>
+  `;
+}
+
+function getHobbyBannerImageIndex(form: HTMLFormElement, images: string[]): number {
+  const selected = form.querySelector<HTMLInputElement>('[name="bannerImage"]:checked')?.value ?? "";
+  if (selected.startsWith("upload:")) {
+    const uploadIndex = Number(selected.slice("upload:".length));
+    const savedImageCount = form.querySelectorAll(".saved-profile-images img").length;
+    const index = savedImageCount + uploadIndex;
+    if (Number.isInteger(uploadIndex) && uploadIndex >= 0 && index < images.length) return index;
+  } else {
+    const index = images.indexOf(selected);
+    if (index >= 0) return index;
+  }
+  return 0;
 }
 
 function renderCertificationForm(item: Certification, portfolio: Portfolio): string {

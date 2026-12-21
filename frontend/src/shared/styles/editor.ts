@@ -389,22 +389,6 @@ export const featuredProjectPickerClasses = [
   "[&_>_span]:[margin:0] [&_>_span]:[color:#8d867d] [&_>_span]:[font-size:9px]",
 ].join(" ");
 
-export const footerLayoutChoiceClasses = [
-  "[min-height:74px] [display:grid] [align-content:start] [gap:5px] [padding:10px]",
-  "[border:1px_solid_var(--line)] [border-radius:7px] [background:#fff] [cursor:pointer]",
-  "[&_input]:[accent-color:var(--accent)] [&.selected]:[border-color:var(--accent)]",
-  "[&.selected]:[box-shadow:0_0_0_1px_color-mix(in_srgb,_var(--accent)_25%,_transparent)]",
-  "[&_b]:[color:#423e39] [&_b]:[font-size:9px] [&_small]:[color:#8c857c]",
-  "[&_small]:[font-size:8px] [&_small]:[font-weight:400] [&_small]:[line-height:1.4]",
-].join(" ");
-
-export const footerLayoutPickerClasses = [
-  "footer-layout-picker [margin:0] [padding:0] [border:0] [&_legend]:[margin-bottom:8px]",
-  "[&_legend]:[color:#625c55] [&_legend]:[font-size:10px] [&_legend]:[font-weight:600]",
-  "[&_>_div]:[display:grid] [&_>_div]:[grid-template-columns:repeat(3,_minmax(0,_1fr))]",
-  "[&_>_div]:[gap:8px] max-[760px]:[&_>_div]:[grid-template-columns:1fr]",
-].join(" ");
-
 export const sectionTitleClasses = [
   "section-title [display:flex] [align-items:center] [gap:13px] [margin:0] [cursor:pointer]",
   "[list-style:none] [&_>_i]:[width:8px] [&_>_i]:[height:8px] [&_>_i]:[margin-right:4px]",
