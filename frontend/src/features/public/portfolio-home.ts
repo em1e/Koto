@@ -456,7 +456,7 @@ function renderAboutHobbies(settings: Portfolio["settings"]): string {
   );
   const mediaFor = (hobby: Portfolio["settings"]["hobbies"][number], allMedia = false) => {
     if (!settings.showHobbyImages) return [];
-    const renderImage = (image: string) => `<img class="[mb:10px] [width:100%] [break-inside:avoid] [border-radius:var(--radius)] [object-fit:cover]" src="${escapeHtml(image)}" alt="${escapeHtml(hobby.name)}" loading="lazy" />`;
+    const renderImage = (image: string) => `<img class="[margin-bottom:10px] [width:100%] [break-inside:avoid] [border-radius:var(--radius)] [object-fit:cover]" src="${escapeHtml(image)}" alt="${escapeHtml(hobby.name)}" loading="lazy" />`;
     const renderVideo = (video: string) => {
       const url = youtubeEmbedUrl(video);
       return url

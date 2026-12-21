@@ -1510,18 +1510,18 @@ select:focus-visible {
 }
 
 .about-page-introduction.about-page-portrait-top > .about-content-panel {
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
 }
 
 .about-page-introduction.about-page-portrait-top > .about-content-panel > img {
-  grid-column: 1;
-  grid-row: 1;
   width: min(100%, var(--about-page-portrait-width, 520px));
+  align-self: center;
 }
 
 .about-page-introduction.about-page-portrait-top > .about-content-panel > .about-text {
-  grid-column: 1;
-  grid-row: auto;
+  width: 100%;
 }
 
 .about-page-prose {
