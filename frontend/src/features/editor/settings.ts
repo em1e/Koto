@@ -1180,7 +1180,7 @@ function renderProjectSettings(portfolio: Portfolio): string {
         <div class="conditional-settings [&[hidden]]:[display:none] [display:grid] [gap:13px]" data-visible-when="showProjectHover">
           <label>Show project details over<select name="projectHoverInfoPosition">${renderSelectOptions(["media", "text"], settings.projectHoverInfoPosition)}</select></label>
         </div>
-        ${renderToggle("showProjectReadButton", "Show a read-more button on project cards", settings.showProjectReadButton)}
+        ${renderToggle("showProjectReadButton", "Show a read-more button on gallery cards", settings.showProjectReadButton)}
         ${renderToggle("showProjectVideoOnHover", "Autoplay the project's YouTube preview on hover", settings.showProjectVideoOnHover)}
       `)}
       ${renderSettingsSubtopic("Advanced featured project layout", `

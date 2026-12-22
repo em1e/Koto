@@ -89,6 +89,31 @@ func loginForTest(t *testing.T, server *httptest.Server, username, password stri
 	return cookie, result.CSRFToken
 }
 
+func TestPortfolioSaveAllowsPayloadsAboveDefaultRequestLimit(t *testing.T) {
+	_, server := testApp(t)
+	cookie, csrf := loginForTest(t, server, "mie", "mie-test-password-2026")
+
+	payload := append([]byte(`{"portfolio":{"settings":{"large":"`), bytes.Repeat([]byte("x"), maxRequestBytes+1)...)
+	payload = append(payload, []byte(`"},"categories":[],"projects":[],"projectTemplates":[]}}`)...)
+	request, err := http.NewRequest(http.MethodPut, server.URL+"/api/portfolio", bytes.NewReader(payload))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.AddCookie(cookie)
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Origin", server.URL)
+	request.Header.Set("X-CSRF-Token", csrf)
+
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("portfolio save status for payload larger than default limit = %d, want %d", response.StatusCode, http.StatusNoContent)
+	}
+}
+
 func TestPortfolioAuthenticationOwnershipAndAccountRename(t *testing.T) {
 	_, server := testApp(t)
 	mieCookie, mieCSRF := loginForTest(t, server, "mie", "mie-test-password-2026")

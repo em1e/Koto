@@ -31,6 +31,7 @@ import (
 const sessionCookieName = "koto_session"
 const sessionLifetime = 14 * 24 * time.Hour
 const maxRequestBytes = 25 << 20
+const maxPortfolioRequestBytes = 100 << 20
 
 var usernamePattern = regexp.MustCompile(`^[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*$`)
 var dummyPasswordHash []byte
@@ -326,7 +327,7 @@ func (a *app) handleSaveOwnPortfolio(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		Portfolio json.RawMessage `json:"portfolio"`
 	}
-	if !decodeJSON(w, r, &input) {
+	if !decodeJSONWithLimit(w, r, &input, maxPortfolioRequestBytes) {
 		return
 	}
 	if len(input.Portfolio) == 0 || !json.Valid(input.Portfolio) {
@@ -651,7 +652,11 @@ func (l *loginRateLimiter) clear(key string) {
 
 // decodeJSON reads a size limited request body
 func decodeJSON(w http.ResponseWriter, r *http.Request, destination any) bool {
-	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBytes)
+	return decodeJSONWithLimit(w, r, destination, maxRequestBytes)
+}
+
+func decodeJSONWithLimit(w http.ResponseWriter, r *http.Request, destination any, limit int64) bool {
+	r.Body = http.MaxBytesReader(w, r.Body, limit)
 	decoder := json.NewDecoder(r.Body)
 	if err := decoder.Decode(destination); err != nil {
 		writeError(w, http.StatusBadRequest, "Request data is invalid or too large.")
