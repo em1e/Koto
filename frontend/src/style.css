@@ -826,7 +826,12 @@ select:focus-visible {
   grid-row: 1;
 }
 
-.about-page-hero .public-back-link {
+.about-page-hero .public-hero .hero-copy {
+  display: flex;
+  flex-direction: column;
+}
+
+.about-page-hero .public-hero .public-back-link {
   align-self: flex-start;
   display: block;
   width: max-content;
@@ -845,6 +850,50 @@ select:focus-visible {
 
 .about-page-heading-align-right .public-hero .hero-copy {
   text-align: right;
+}
+
+.subcategory-navigation-layout-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+
+.subcategory-navigation-layout-cards > a {
+  display: grid;
+  gap: 7px;
+  padding: 0;
+  overflow: hidden;
+}
+
+.subcategory-navigation-layout-cards > a > img {
+  width: 100%;
+  height: 130px;
+  object-fit: cover;
+}
+
+.subcategory-navigation-layout-cards > a > span,
+.subcategory-navigation-layout-cards > a > small {
+  margin: 0 11px;
+}
+
+.subcategory-navigation-layout-cards > a > small {
+  margin-bottom: 11px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.subcategory-navigation-layout-list {
+  display: grid;
+  gap: 0;
+}
+
+.subcategory-navigation-layout-list > a {
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 0;
+}
+
+.subcategory-navigation-layout-list > a:last-child {
+  border-bottom: 0;
 }
 
 .hobby-alternating-item.text-only {
@@ -1735,6 +1784,7 @@ select:focus-visible {
 .about-page-prose {
   max-height: var(--about-page-text-height, none);
   overflow: hidden;
+  white-space: pre-line;
 }
 
 .about-page-prose > p:first-child {

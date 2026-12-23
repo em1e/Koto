@@ -1,6 +1,6 @@
 import type { Category, Portfolio, Project, ProofBlock } from "../../../domain/portfolio";
 import { escapeHtml, isCategoryPubliclyVisible } from "../../../shared/html";
-import { youtubeEmbedUrl, youtubePlayerUrl } from "../../../shared/media";
+import { spotifyEmbedUrl, youtubeEmbedUrl, youtubePlayerUrl, youtubePlaylistEmbedUrl } from "../../../shared/media";
 import { projectDateLabel } from "../../../shared/project-date";
 import { coverToneClasses, formPlaceholderClasses } from "../../../shared/style-utilities";
 import * as commonStyles from "../../../shared/styles/common";
@@ -255,9 +255,17 @@ function renderProof(
     `;
   }
 
-  const url = playerOptions
-    ? youtubePlayerUrl(block.value, playerOptions)
-    : youtubeEmbedUrl(block.value);
+  if (block.type === "spotify") {
+    const spotifyUrl = spotifyEmbedUrl(block.value);
+    return spotifyUrl
+      ? `<iframe class="spotify-embed [width:100%] [min-height:152px] [display:block] [border:0] [border-radius:8px]" src="${spotifyUrl}" title="Spotify player" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"></iframe>`
+      : `<p class="invalid-media [color:#aa514a] [font-size:10px]">This Spotify link could not be displayed.</p>`;
+  }
+  const url = block.type === "youtube-playlist"
+    ? youtubePlaylistEmbedUrl(block.value)
+    : playerOptions
+      ? youtubePlayerUrl(block.value, playerOptions)
+      : youtubeEmbedUrl(block.value);
   if (!url) {
     return `<p class="invalid-media [color:#aa514a] [font-size:10px]">This video link could not be displayed.</p>`;
   }

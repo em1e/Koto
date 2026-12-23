@@ -65,11 +65,13 @@ const layoutTemplates: Record<string, LayoutTemplate[]> = {
   aboutSkills: [
     { id: "cards", title: "Skill cards", description: "Cards with proficiency and related projects.", values: { aboutSkillLayout: "cards", aboutPageSkillGrouping: "sections", aboutPageShowSkillsHeading: true, aboutPageSkillShowProficiency: true, aboutPageSkillShowRelatedWork: true, aboutPageSkillShowGroupDescriptions: true }, selection: { aboutSkillLayout: "cards", aboutPageSkillGrouping: "sections" } },
     { id: "compact", title: "Compact list", description: "A dense list with proficiency but no related work.", values: { aboutSkillLayout: "compact", aboutPageSkillGrouping: "flat", aboutPageShowSkillsHeading: true, aboutPageSkillShowProficiency: true, aboutPageSkillShowRelatedWork: false, aboutPageSkillShowGroupDescriptions: false }, selection: { aboutSkillLayout: "compact" } },
+    { id: "buttons", title: "Buttons", description: "Wrap skills into rows of global-style buttons.", values: { aboutSkillLayout: "buttons", aboutPageSkillGrouping: "flat", aboutPageShowSkillsHeading: true, aboutPageSkillShowProficiency: false, aboutPageSkillShowRelatedWork: false, aboutPageSkillShowGroupDescriptions: false }, selection: { aboutSkillLayout: "buttons" } },
     { id: "simple", title: "Names only", description: "A minimal skill list without levels or related work.", values: { aboutSkillLayout: "cards", aboutPageSkillGrouping: "flat", aboutPageShowSkillsHeading: false, aboutPageSkillShowProficiency: false, aboutPageSkillShowRelatedWork: false, aboutPageSkillShowGroupDescriptions: false }, selection: { aboutSkillLayout: "cards", aboutPageSkillGrouping: "flat" } },
   ],
   aboutLanguages: [
     { id: "cards", title: "Language cards", description: "Separate cards with language level labels.", values: { aboutLanguageLayout: "cards", aboutPageShowLanguagesHeading: true, aboutPageLanguageShowProficiency: true }, selection: { aboutLanguageLayout: "cards" } },
     { id: "compact", title: "Compact list", description: "A tidy list with proficiency levels.", values: { aboutLanguageLayout: "compact", aboutPageShowLanguagesHeading: true, aboutPageLanguageShowProficiency: true }, selection: { aboutLanguageLayout: "compact", aboutPageShowLanguagesHeading: true } },
+    { id: "buttons", title: "Compact buttons", description: "Wrap language names into rows of global-style buttons.", values: { aboutLanguageLayout: "buttons", aboutPageShowLanguagesHeading: true, aboutPageLanguageShowProficiency: false }, selection: { aboutLanguageLayout: "buttons" } },
     { id: "names", title: "Names only", description: "A simple list without proficiency labels.", values: { aboutLanguageLayout: "compact", aboutPageShowLanguagesHeading: false, aboutPageLanguageShowProficiency: false }, selection: { aboutLanguageLayout: "compact", aboutPageShowLanguagesHeading: false } },
   ],
   aboutHobbies: [
@@ -177,6 +179,7 @@ function renderAboutPageSettingsFields(settings: Settings): string {
         <label>Page heading<input name="aboutPageTitle" value="${escapeHtml(settings.aboutPageTitle)}" maxlength="80" /></label>
         ${renderToggle("showAboutPageIntroduction", "Show introduction text", settings.showAboutPageIntroduction)}
         <label>Longer introduction<textarea name="aboutPageText" rows="7" placeholder="Share more about who you are, what inspires your work, or the story behind your portfolio.">${escapeHtml(settings.aboutPageText)}</textarea></label>
+        ${renderToggle("showAboutPageQuote", "Show quote section", settings.showAboutPageQuote)}
         <label>About page quote<textarea name="aboutPageQuote" rows="3" maxlength="500" placeholder="A short quote that reflects your perspective.">${escapeHtml(settings.aboutPageQuote)}</textarea></label>
         <label>Quote attribution<input name="aboutPageQuoteAttribution" value="${escapeHtml(settings.aboutPageQuoteAttribution)}" maxlength="100" placeholder="Name or source (optional)" /></label>
         ${renderToggle("showAboutImageOnAboutPage", "Show profile image", settings.showAboutImageOnAboutPage)}
@@ -1242,6 +1245,7 @@ function renderCategorySettings(settings: Settings): string {
       </label>
     `)}
     ${renderSettingsSubtopic("Category page content", `
+      <label>Sub-category layout<select name="categorySubcategoryLayout">${renderSelectOptions(["buttons", "cards", "list"], settings.categorySubcategoryLayout)}</select></label>
       ${renderToggle("showCategoryTags", "Show tags and skills on category pages", settings.showCategoryTags)}
       <div class="conditional-settings [display:grid] [gap:18px]" data-visible-when="showCategoryTags">
         <label>Category tags heading<input name="categoryTagsHeading" value="${escapeHtml(settings.categoryTagsHeading)}" maxlength="60" /></label>
@@ -1298,7 +1302,6 @@ function renderFooterSettings(settings: Settings): string {
       </div>
       ${renderToggle("showFooterBranding", "Show creator credit", settings.showFooterBranding)}
       <div class="conditional-settings [display:grid] [gap:18px]" data-visible-when="showFooterBranding">
-        <label>Credit text<input name="footerCreditText" value="${escapeHtml(settings.footerCreditText)}" maxlength="80" placeholder="Made by ..." /></label>
       </div>
       ${renderToggle("showSocialLinksInFooter", "Show social links in footer", settings.showSocialLinksInFooter)}
       ${renderToggle("showResumeInFooter", "Show resume button in footer", settings.showResumeInFooter)}
@@ -1603,6 +1606,7 @@ export function collectSettings(form: HTMLFormElement, settings: Settings): Sett
     profilePicture: data.get("removeProfilePicture") === "on" ? "" : String(data.get("profilePictureStored") || settings.profilePicture),
     showCategories: data.get("showCategories") === "on",
     homeCategoryDisplay: String(data.get("homeCategoryDisplay") || settings.homeCategoryDisplay) as Settings["homeCategoryDisplay"],
+    categorySubcategoryLayout: String(data.get("categorySubcategoryLayout") || settings.categorySubcategoryLayout) as Settings["categorySubcategoryLayout"],
     homeCategoryBackground: data.get("homeCategoryBackground") === "on",
     homeCategoryImageHeight: Number(data.get("homeCategoryImageHeight") ?? settings.homeCategoryImageHeight),
     homeCategoryImageWidth: Number(data.get("homeCategoryImageWidth") ?? settings.homeCategoryImageWidth),
@@ -1643,7 +1647,6 @@ export function collectSettings(form: HTMLFormElement, settings: Settings): Sett
     showFooterContact: data.get("showFooterContact") === "on",
     footerContactText: String(data.get("footerContactText") || "").trim(),
     footerContactDetails: String(data.get("footerContactDetails") || "").trim(),
-    footerCreditText: String(data.get("footerCreditText") || "").trim(),
     footerLayout: String(data.get("footerLayout") || settings.footerLayout) as Settings["footerLayout"],
     footerAlignment: String(data.get("footerAlignment") || settings.footerAlignment) as TextAlignment,
     footerColumns: Number(data.get("footerColumns") || settings.footerColumns) as Settings["footerColumns"],
@@ -1741,6 +1744,7 @@ export function collectAboutPageSettings(form: HTMLFormElement, settings: Settin
     aboutPageText: String(data.get("aboutPageText") ?? "").trim(),
     aboutPageQuote: String(data.get("aboutPageQuote") ?? "").trim(),
     aboutPageQuoteAttribution: String(data.get("aboutPageQuoteAttribution") ?? "").trim(),
+    showAboutPageQuote: data.get("showAboutPageQuote") === "on",
     showAboutPageIntroduction: data.get("showAboutPageIntroduction") === "on",
     showAboutImageOnAboutPage: data.get("showAboutImageOnAboutPage") === "on",
     aboutPageLayout: String(data.get("aboutPageLayout") || settings.aboutPageLayout) as Settings["aboutPageLayout"],

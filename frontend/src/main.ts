@@ -2,7 +2,20 @@ import "./style.css";
 import { createStarterPortfolio, normalizePortfolio } from "./domain/portfolio";
 import { parsePublicRoute, renderPublicView, bindPublicContact, bindPublicProjects } from "./features/public/public-view";
 import { startEditor } from "./features/editor/editor";
-import { ApiError, getOwnPortfolio, getPublicPortfolio, getSession, login, savePortfolio, type Account } from "./shared/api";
+import {
+  ApiError,
+  getMyReference,
+  getOwnPortfolio,
+  getPortfolioReferences,
+  getPublicPortfolio,
+  getPublicReferences,
+  getReferenceSession,
+  getSession,
+  login,
+  savePortfolio,
+  type Account,
+} from "./shared/api";
+import { bindReferencesPage, renderReferencesPage } from "./features/public/references-page";
 import { escapeHtml } from "./shared/html";
 import * as authStyles from "./shared/styles/auth";
 import * as buttonStyles from "./shared/styles/buttons";
@@ -69,6 +82,34 @@ function showBackendError(error: unknown): void {
     : "The backend could not be reached. Start the Koto server and try again.");
 }
 
+function renderMarketingHome(): void {
+  app.innerHTML = `
+    <main class="koto-home [min-height:100dvh] [background:#f5f4f1] [color:#302c28]">
+      <header class="[display:flex] [justify-content:space-between] [align-items:center] [padding:22px_clamp(20px,_6vw,_88px)]">
+        <a class="${commonStyles.wordmarkClasses}" href="/" aria-label="Koto home">koto</a>
+        <a class="${buttonStyles.quietButtonClasses}" href="/login">Portfolio editor</a>
+      </header>
+      <section class="[max-width:1120px] [margin:0_auto] [padding:clamp(72px,_12vw,_150px)_24px_92px]">
+        <p class="[margin:0_0_18px] [color:#746c62] [font-size:12px] [letter-spacing:.14em] [text-transform:uppercase]">A portfolio home that feels like yours</p>
+        <h1 class="[max-width:850px] [margin:0] [font-family:var(--serif)] [font-size:clamp(48px,_9vw,_100px)] [font-weight:400] [line-height:.98]">Build a portfolio around your work.</h1>
+        <p class="[max-width:620px] [margin:25px_0_0] [color:#746c62] [font-size:16px] [line-height:1.75]">Koto helps you bring projects, experience, skills, and the story behind them together in one personal portfolio. Shape the layout, colors, and details without needing to build a site from scratch.</p>
+        <div class="[display:flex] [flex-wrap:wrap] [align-items:center] [gap:12px] [margin-top:30px]">
+          <a class="${buttonStyles.primaryButtonClasses}" href="/login">Open your editor <span>→</span></a>
+          <span class="[color:#746c62] [font-size:11px]">Currently in beta</span>
+        </div>
+      </section>
+      <section class="[max-width:1120px] [margin:0_auto] [padding:0_24px_100px]">
+        <div class="[display:grid] [grid-template-columns:repeat(3,_minmax(0,_1fr))] [gap:14px] max-[700px]:[grid-template-columns:1fr]">
+          <article class="[padding:24px] [border:1px_solid_#ded9d2] [border-radius:10px] [background:#ffffff80]"><h2 class="[margin:0] [font-family:var(--serif)] [font-size:21px] [font-weight:400]">Make it yours</h2><p class="[margin:10px_0_0] [color:#746c62] [font-size:12px] [line-height:1.7]">Explore themes, layouts, and controls for arranging the parts of your portfolio.</p></article>
+          <article class="[padding:24px] [border:1px_solid_#ded9d2] [border-radius:10px] [background:#ffffff80]"><h2 class="[margin:0] [font-family:var(--serif)] [font-size:21px] [font-weight:400]">Tell the full story</h2><p class="[margin:10px_0_0] [color:#746c62] [font-size:12px] [line-height:1.7]">Bring project galleries, case studies, categories, experience, education, and skills together.</p></article>
+          <article class="[padding:24px] [border:1px_solid_#ded9d2] [border-radius:10px] [background:#ffffff80]"><h2 class="[margin:0] [font-family:var(--serif)] [font-size:21px] [font-weight:400]">Share one clear link</h2><p class="[margin:10px_0_0] [color:#746c62] [font-size:12px] [line-height:1.7]">Publish your portfolio and give people a simple way to explore your work.</p></article>
+        </div>
+      </section>
+      <footer class="[padding:24px] [border-top:1px_solid_#ded9d2] [color:#746c62] [text-align:center] [font-size:10px]">Koto is in beta. Features and availability may change as it develops.</footer>
+    </main>
+  `;
+}
+
 // load the signedin accounts portfolio
 async function openEditor(account: Account): Promise<void> {
   let portfolio = await getOwnPortfolio();
@@ -76,12 +117,29 @@ async function openEditor(account: Account): Promise<void> {
     portfolio = createStarterPortfolio();
     await savePortfolio(portfolio);
   }
+  portfolio.references = await getPortfolioReferences();
   startEditor(app, account, normalizePortfolio(portfolio));
 }
 
 // load and display a public portfolio route
 async function openPublicPortfolio(username: string, categoryPath: string[]): Promise<void> {
   const portfolio = normalizePortfolio(await getPublicPortfolio(username));
+  portfolio.references = await getPublicReferences(username);
+  if (categoryPath.length === 1 && categoryPath[0] === "references") {
+    const referenceSession = await getReferenceSession();
+    let ownReference = null;
+    if (referenceSession.authenticated) {
+      try {
+        ownReference = await getMyReference(username);
+      } catch (error) {
+        if (!(error instanceof ApiError && error.status === 403)) throw error;
+      }
+    }
+    app.innerHTML = renderReferencesPage(portfolio, username, referenceSession, ownReference);
+    bindReferencesPage(app, username);
+    bindPublicContact(app);
+    return;
+  }
   bindPublicProjects(app, () => portfolio);
   app.innerHTML = renderPublicView(portfolio, username, categoryPath);
   bindPublicContact(app);
@@ -134,9 +192,11 @@ async function bootstrap(): Promise<void> {
       return;
     }
     if (!parts.length) {
-      location.replace(session.authenticated && session.user
-        ? `/edit/${encodeURIComponent(session.user.username)}`
-        : "/login");
+      if (session.authenticated && session.user) {
+        location.replace(`/edit/${encodeURIComponent(session.user.username)}`);
+        return;
+      }
+      renderMarketingHome();
       return;
     }
   } catch (error) {

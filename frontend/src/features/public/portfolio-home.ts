@@ -60,6 +60,19 @@ export function renderPortfolioHome(portfolio: Portfolio, slug: string): string 
     ? renderHobbiesSection(hobbyItems, portfolio)
     : "";
   const certifications = renderCertificationsSection(portfolio);
+  const homepageReferences = (portfolio.references ?? []).filter((reference) => reference.showOnHomepage);
+  const references = homepageReferences.length
+    ? `<section class="portfolio-references ${publicStyles.experiencePublicClasses}" aria-label="Recommendations">
+        <div class="${publicStyles.publicSectionHeadingClasses}"><div><h2>Recommendations</h2></div></div>
+        <div class="portfolio-reference-grid [display:grid] [grid-template-columns:repeat(auto-fit,_minmax(min(100%,_260px),_1fr))] [gap:14px]">
+          ${homepageReferences.map((reference) => `<article class="portfolio-reference-card [display:grid] [align-content:start] [gap:12px] [padding:20px] [border:1px_solid_var(--line)] [border-radius:var(--radius)] [background:var(--surface)]">
+            <header class="[display:flex] [align-items:center] [gap:10px]">${reference.authorPicture ? `<img src="${escapeHtml(reference.authorPicture)}" alt="" class="[width:38px] [height:38px] [border-radius:50%] [object-fit:cover]" loading="lazy" />` : ""}<b>${escapeHtml(reference.authorName)}</b></header>
+            <blockquote class="[margin:0] [white-space:pre-line] [color:var(--muted)] [font-size:12px] [line-height:1.75]">“${escapeHtml(reference.content)}”</blockquote>
+          </article>`).join("")}
+        </div>
+        <a class="[display:inline-block] [margin-top:14px] [color:var(--muted)] [font-size:10px]" href="/${encodeURIComponent(slug)}/references">View all recommendations</a>
+      </section>`
+    : "";
   const independentSkills = settings.showIndependentSkillsSection && settings.skillCatalog.length
     ? renderAboutSkills({
       ...portfolio,
@@ -133,10 +146,11 @@ export function renderPortfolioHome(portfolio: Portfolio, slug: string): string 
     hobbies,
     certifications,
     work,
+    references,
   };
   for (const [id, content] of customSections) orderedSections[id] = content;
   const sectionOrder = [...settings.homeSectionOrder];
-  for (const id of ["about", "skills", "languages", "experience", "education", "hobbies", "certifications", "work", ...customSections.keys()]) {
+  for (const id of ["about", "skills", "languages", "experience", "education", "hobbies", "certifications", "work", "references", ...customSections.keys()]) {
     if (!sectionOrder.includes(id)) sectionOrder.push(id);
   }
   const homepageSections = [...new Set(sectionOrder)].map((id) => orderedSections[id] ?? "").join("");
@@ -189,7 +203,7 @@ function renderAboutSection(portfolio: Portfolio, profilePicture: string, slug: 
   });
   const hasSkills = settings.showSkills && homepageSkills.length > 0;
   const socialLinks = settings.showSocialLinksInAbout && settings.socialLinks.length
-    ? `<nav class="[display:flex] [flex-wrap:wrap] [gap:8px_14px] [margin-top:16px]" aria-label="Social links">${settings.socialLinks.map((link) => `<a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label || link.platform)}</a>`).join("")}</nav>`
+    ? `<nav class="[display:flex] [flex-wrap:wrap] [gap:8px_14px] [margin-top:16px]" aria-label="Social links">${settings.socialLinks.map((link) => `<a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label || link.platform || "Social link")}</a>`).join("")}</nav>`
     : "";
   const resume = settings.showResumeInAbout && settings.resumePdf
     ? `<a class="button quiet [display:inline-flex] [margin-top:12px]" href="${escapeHtml(settings.resumePdf)}" download="${escapeHtml(settings.resumeFilename || "resume.pdf")}">${escapeHtml(settings.resumeLabel || "Download resume")}</a>`
@@ -296,13 +310,15 @@ export function renderPortfolioAboutPage(portfolio: Portfolio, slug: string): st
     ? `<img class="about-page-portrait" src="${escapeHtml(settings.profilePicture)}" alt="${escapeHtml(settings.aboutPageTitle)}" />`
     : "";
   const socialLinks = settings.showSocialLinksOnAboutPage && settings.socialLinks.length
-    ? `<nav class="[display:flex] [flex-wrap:wrap] [gap:12px] [margin-top:18px]" aria-label="Social links">${settings.socialLinks.map((link) => `<a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label || link.platform)}</a>`).join("")}</nav>`
+    ? `<nav class="[display:flex] [flex-wrap:wrap] [gap:12px] [margin-top:18px]" aria-label="Social links">${settings.socialLinks.map((link) => `<a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label || link.platform || "Social link")}</a>`).join("")}</nav>`
     : "";
   const contact = settings.showContactOnAboutPage ? renderAboutContact(settings) : "";
   const resume = settings.showResumeOnAboutPage && settings.resumePdf
     ? `<a class="button quiet [display:inline-flex] [margin-top:12px]" href="${escapeHtml(settings.resumePdf)}" download="${escapeHtml(settings.resumeFilename || "resume.pdf")}">${escapeHtml(settings.resumeLabel || "Download resume")}</a>`
     : "";
-  const quote = renderPortfolioQuote(settings.aboutPageQuote, settings.aboutPageQuoteAttribution);
+  const quote = settings.showAboutPageQuote
+    ? renderPortfolioQuote(settings.aboutPageQuote, settings.aboutPageQuoteAttribution)
+    : "";
   const aboutCopy = aboutText.trim() || socialLinks || contact || resume
     ? `<div class="${publicStyles.aboutTextClasses}">
         ${aboutText.trim() ? `<div class="about-page-prose">${aboutText.split(/\n{2,}/).filter(Boolean).map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join("")}</div>` : ""}
@@ -356,7 +372,7 @@ export function renderPortfolioContactPage(portfolio: Portfolio, slug: string): 
     settings.contactCity && settings.contactPageShowLocation ? `<span>${escapeHtml(settings.contactCity)}</span>` : "",
   ].filter(Boolean);
   const socials = settings.contactPageShowSocials && settings.socialLinks.length
-    ? `<nav class="contact-page-socials" aria-label="Social links">${settings.socialLinks.map((link) => `<a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label || link.platform)}</a>`).join("")}</nav>`
+    ? `<nav class="contact-page-socials" aria-label="Social links">${settings.socialLinks.map((link) => `<a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label || link.platform || "Social link")}</a>`).join("")}</nav>`
     : "";
   const contactForm = settings.contactPageShowForm && settings.contactEmail
     ? `<form data-public-contact-form data-contact-email="${escapeHtml(settings.contactEmail)}">
@@ -849,11 +865,11 @@ export function renderPortfolioFooter(portfolio: Portfolio, slug: string): strin
       </div>
     `
     : "";
-  const credit = settings.showFooterBranding && settings.footerCreditText
-    ? `<span class="footer-credit">${escapeHtml(settings.footerCreditText)}</span>`
+  const credit = settings.showFooterBranding
+    ? `<span class="footer-credit">Portfolio crafted using <a href="https://www.yourkoto.com" target="_blank" rel="noopener noreferrer">Koto</a>, a project created with ❤️ by <a href="https://www.yourkoto.com/m1e" target="_blank" rel="noopener noreferrer">Em1e</a></span>`
     : "";
   const socialLinks = settings.showSocialLinksInFooter && settings.socialLinks.length
-    ? `<nav class="footer-social-links ${settings.footerDirection === "columns" ? "footer-stacked-links" : "[display:flex] [flex-wrap:wrap]"} [gap:8px_14px]" aria-label="Social links">${settings.socialLinks.map((link) => `<a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label || link.platform)}</a>`).join("")}</nav>`
+    ? `<nav class="footer-social-links ${settings.footerDirection === "columns" ? "footer-stacked-links" : "[display:flex] [flex-wrap:wrap]"} [gap:8px_14px]" aria-label="Social links">${settings.socialLinks.map((link) => `<a href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label || link.platform || "Social link")}</a>`).join("")}</nav>`
     : "";
   const resume = settings.showResumeInFooter && settings.resumePdf
     ? `<a class="button quiet" href="${escapeHtml(settings.resumePdf)}" download="resume.pdf">${escapeHtml(settings.resumeLabel || "Download resume")}</a>`

@@ -1,4 +1,4 @@
-import type { Portfolio, Settings } from "../domain/portfolio";
+import type { Portfolio, Reference, Settings } from "../domain/portfolio";
 
 export type Account = { username: string; email: string };
 export type PortfolioPatch = {
@@ -10,6 +10,7 @@ export type PortfolioPatch = {
 type SessionResponse = { authenticated: boolean; user?: Account; csrfToken?: string };
 
 let csrfToken = "";
+let referenceCsrfToken = "";
 
 // send API requests and surface server errors
 export class ApiError extends Error {
@@ -23,8 +24,10 @@ export class ApiError extends Error {
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
-  if (init.method && init.method !== "GET" && init.method !== "HEAD" && path !== "/api/auth/login" && csrfToken) {
-    headers.set("X-CSRF-Token", csrfToken);
+  const isReferenceWrite = path.includes("/references/mine");
+  const requestCsrfToken = isReferenceWrite ? referenceCsrfToken : csrfToken;
+  if (init.method && init.method !== "GET" && init.method !== "HEAD" && path !== "/api/auth/login" && requestCsrfToken) {
+    headers.set("X-CSRF-Token", requestCsrfToken);
   }
   const response = await fetch(path, { ...init, headers, credentials: "same-origin" });
   if (!response.ok) {
@@ -109,6 +112,57 @@ export async function deleteAppearanceTemplate(id: string): Promise<void> {
   await request<void>(`/api/appearance-templates/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
+}
+
+export async function getPublicReferences(username: string): Promise<Reference[]> {
+  return await request<Reference[]>(`/api/portfolios/${encodeURIComponent(username)}/references`);
+}
+
+export async function getPortfolioReferences(): Promise<Reference[]> {
+  return await request<Reference[]>("/api/portfolio/references");
+}
+
+export async function updatePortfolioReference(
+  id: string,
+  update: Pick<Reference, "categoryIds" | "visible" | "showOnHomepage">,
+): Promise<void> {
+  await request<void>(`/api/portfolio/references/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(update),
+  });
+}
+
+export async function deletePortfolioReference(id: string): Promise<void> {
+  await request<void>(`/api/portfolio/references/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export type ReferenceSessionResponse = {
+  authenticated: boolean;
+  user?: { name: string; picture: string };
+};
+
+export async function getReferenceSession(): Promise<ReferenceSessionResponse> {
+  const session = await request<ReferenceSessionResponse & { csrfToken?: string }>("/api/references/session");
+  referenceCsrfToken = session.csrfToken ?? "";
+  return session;
+}
+
+export async function getMyReference(username: string): Promise<Reference | null> {
+  const result = await request<{ reference: Reference | null }>(
+    `/api/portfolios/${encodeURIComponent(username)}/references/mine`,
+  );
+  return result.reference;
+}
+
+export async function saveMyReference(username: string, content: string): Promise<Reference> {
+  return await request<Reference>(`/api/portfolios/${encodeURIComponent(username)}/references/mine`, {
+    method: "POST",
+    body: JSON.stringify({ content }),
+  });
+}
+
+export async function deleteMyReference(username: string): Promise<void> {
+  await request<void>(`/api/portfolios/${encodeURIComponent(username)}/references/mine`, { method: "DELETE" });
 }
 
 // update the signedin account's profile details.

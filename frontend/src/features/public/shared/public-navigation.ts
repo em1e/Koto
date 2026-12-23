@@ -48,6 +48,7 @@ export function renderPublicNav(portfolio: Portfolio, slug: string): string {
   const contactPageLink = settings.showContactPage
     ? `<a href="/${encodeURIComponent(slug)}/contact">Contact</a>`
     : "";
+  const referencesLink = `<a href="/${encodeURIComponent(slug)}/references">Recommendations</a>`;
   const contactHref = settings.contactEmail
     ? `mailto:${escapeHtml(settings.contactEmail)}`
     : settings.contactPhone
@@ -71,7 +72,7 @@ export function renderPublicNav(portfolio: Portfolio, slug: string): string {
       ${escapeHtml(category.name)}
     </a>
   `).join("") : "";
-  const hasNavigationItems = Boolean(settings.navShowHome || aboutLink || contactPageLink || categoryLinks || childLinks || contactLink);
+  const hasNavigationItems = Boolean(settings.navShowHome || aboutLink || contactPageLink || referencesLink || categoryLinks || childLinks || contactLink);
 
   return `
     <header class="${publicStyles.publicHeaderClasses} nav-brand-${settings.navBrandAlignment} ${settings.navHoverBackground ? "nav-hover-background" : ""}" style="--nav-hover-bg:${navHoverColor};--nav-hover-text:${navHoverTextColor};--nav-link-bg:${navLinkBackground};--nav-link-text:${navLinkTextColor};--nav-link-alignment:${navAlignment};--nav-brand-alignment:${settings.navBrandAlignment};--nav-font-family:${navFontFamily};--nav-font-size:${settings.navFontSize}px;--nav-gap:${settings.navGap}px;--nav-link-padding-x:${settings.navLinkPaddingX}px;--nav-link-padding-y:${settings.navLinkPaddingY}px;--nav-radius:${settings.navLinkRadius}px">
@@ -81,6 +82,7 @@ export function renderPublicNav(portfolio: Portfolio, slug: string): string {
         ${settings.navShowHome ? `<a href="${homeUrl}">Home</a>` : ""}
         ${aboutLink}
         ${contactPageLink}
+        ${referencesLink}
         ${categoryLinks}
         ${childLinks}
       </nav>

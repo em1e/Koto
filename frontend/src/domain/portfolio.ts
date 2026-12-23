@@ -1,5 +1,5 @@
 export type ProofBlock = {
-  type: "paragraph" | "heading" | "image" | "youtube" | "button";
+  type: "paragraph" | "heading" | "image" | "youtube" | "youtube-playlist" | "spotify" | "button";
   value: string;
   label?: string;
   url?: string;
@@ -118,9 +118,9 @@ export type Language = {
 };
 
 export type SocialLink = {
-  platform: "GitHub" | "LinkedIn" | "Instagram" | "YouTube" | "TikTok" | "Pinterest" | "Discord" | "Linktree" | "Other" | "Behance";
+  platform?: "GitHub" | "LinkedIn" | "Instagram" | "YouTube" | "TikTok" | "Pinterest" | "Discord" | "Linktree" | "Other" | "Behance";
+  label: string;
   url: string;
-  label?: string;
 };
 
 export type ProjectTemplate = {
@@ -136,6 +136,18 @@ export type AppearanceTemplate = {
   id: string;
   name: string;
   settings: Partial<Settings>;
+};
+
+export type Reference = {
+  id: string;
+  authorName: string;
+  authorPicture: string;
+  content: string;
+  categoryIds: string[];
+  visible: boolean;
+  showOnHomepage: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 };
 
 export type HomeProjectDisplay = "featured-expanded" | "featured-gallery" | "all-gallery";
@@ -164,6 +176,7 @@ export type Settings = {
   aboutPageText: string;
   aboutPageQuote: string;
   aboutPageQuoteAttribution: string;
+  showAboutPageQuote: boolean;
   showAboutPageIntroduction: boolean;
   showHobbyGalleryOnAboutPage: boolean;
   showAboutImageOnAboutPage: boolean;
@@ -348,6 +361,7 @@ export type Settings = {
   heroAlignment: "left" | "center" | "right";
   showCategories: boolean;
   homeCategoryDisplay: "image-left" | "image-right";
+  categorySubcategoryLayout: "buttons" | "cards" | "list";
   homeCategoryBackground: boolean;
   homeCategoryImageHeight: number;
   homeCategoryImageWidth: number;
@@ -472,6 +486,7 @@ export type Portfolio = {
   projects: Project[];
   projectTemplates: ProjectTemplate[];
   appearanceTemplates: AppearanceTemplate[];
+  references?: Reference[];
 };
 
 export const starterSettings: Settings = {
@@ -495,6 +510,7 @@ export const starterSettings: Settings = {
   aboutPageText: "",
   aboutPageQuote: "",
   aboutPageQuoteAttribution: "",
+  showAboutPageQuote: true,
   showAboutPageIntroduction: true,
   showHobbyGalleryOnAboutPage: true,
   showAboutImageOnAboutPage: true,
@@ -679,6 +695,7 @@ export const starterSettings: Settings = {
   heroAlignment: "left",
   showCategories: true,
   homeCategoryDisplay: "image-left",
+  categorySubcategoryLayout: "buttons",
   homeCategoryBackground: true,
   homeCategoryImageHeight: 180,
   homeCategoryImageWidth: 34,
@@ -810,6 +827,7 @@ export function createStarterPortfolio(): Portfolio {
     projects: [],
     projectTemplates: [],
     appearanceTemplates: [],
+    references: [],
   };
 }
 
@@ -854,6 +872,7 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
   settings.showHomepageAboutQuote ??= starterSettings.showHomepageAboutQuote;
   settings.aboutPageQuote ??= starterSettings.aboutPageQuote;
   settings.aboutPageQuoteAttribution ??= starterSettings.aboutPageQuoteAttribution;
+  settings.showAboutPageQuote ??= starterSettings.showAboutPageQuote;
   settings.aboutPageTitle ??= starterSettings.aboutPageTitle;
   settings.showAboutPageHeading ??= starterSettings.showAboutPageHeading;
   settings.aboutPageText ??= "";
@@ -1087,6 +1106,11 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
   settings.homeSectionOrder ??= [...starterSettings.homeSectionOrder];
   settings.customSections ??= [];
   settings.socialLinks ??= [];
+  settings.socialLinks = settings.socialLinks.map((link) => ({
+    ...link,
+    label: link.label || link.platform || "Social link",
+  }));
+  settings.categorySubcategoryLayout ??= starterSettings.categorySubcategoryLayout;
   settings.showSocialLinksInAbout ??= true;
   settings.showSocialLinksOnAboutPage ??= true;
   settings.showSocialLinksInFooter ??= true;
@@ -1133,6 +1157,9 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
   settings.showCategories ??= true;
   const savedCategoryDisplay = storedSettings.homeCategoryDisplay as string | undefined;
   settings.homeCategoryDisplay = savedCategoryDisplay === "image-right" ? "image-right" : "image-left";
+  if (!["buttons", "cards", "list"].includes(settings.categorySubcategoryLayout)) {
+    settings.categorySubcategoryLayout = starterSettings.categorySubcategoryLayout;
+  }
   settings.homeCategoryBackground ??= true;
   settings.homeCategoryImageHeight ??= starterSettings.homeCategoryImageHeight;
   settings.homeCategoryImageWidth ??= starterSettings.homeCategoryImageWidth;
@@ -1253,6 +1280,7 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
     settings,
     projectTemplates: portfolio.projectTemplates ?? [],
     appearanceTemplates: portfolio.appearanceTemplates ?? [],
+    references: portfolio.references ?? [],
     categories: portfolio.categories.map((category) => ({
       ...category,
       summary: category.summary ?? "",

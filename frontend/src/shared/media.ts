@@ -76,3 +76,32 @@ export function youtubePlayerUrl(
   }
   return playerUrl.toString();
 }
+
+export function youtubePlaylistEmbedUrl(value: string): string | null {
+  try {
+    const url = new URL(value.trim());
+    const host = url.hostname.replace(/^www\./, "");
+    const playlistId = host === "youtube.com" || host === "m.youtube.com"
+      ? url.searchParams.get("list") ?? ""
+      : "";
+    return /^[\w-]+$/.test(playlistId)
+      ? `https://www.youtube-nocookie.com/embed/videoseries?list=${encodeURIComponent(playlistId)}`
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function spotifyEmbedUrl(value: string): string | null {
+  try {
+    const url = new URL(value.trim());
+    if (url.hostname.replace(/^www\./, "") !== "open.spotify.com") return null;
+    const [, type, id] = url.pathname.split("/");
+    if (!["album", "artist", "episode", "playlist", "show", "track"].includes(type ?? "") || !/^[A-Za-z0-9]+$/.test(id ?? "")) {
+      return null;
+    }
+    return `https://open.spotify.com/embed/${type}/${id}`;
+  } catch {
+    return null;
+  }
+}

@@ -4,9 +4,6 @@ import { compressImageFile } from "../../../shared/media";
 import * as buttonStyles from "../../../shared/styles/buttons";
 import * as editorStyles from "../../../shared/styles/editor";
 
-const socialPlatforms: SocialLink["platform"][] = [
-  "GitHub", "LinkedIn", "Instagram", "YouTube", "TikTok", "Pinterest", "Discord", "Linktree", "Other",
-];
 const languageProficiencyOptions: [Settings["languages"][number]["proficiency"], string][] = [
   ["A1", "Beginner (A1)"],
   ["A2", "Beginner (A2)"],
@@ -21,16 +18,9 @@ const languageProficiencyOptions: [Settings["languages"][number]["proficiency"],
 
 export function renderProfileSettingsSections(portfolio: Portfolio, account: { username: string; email: string }): string {
   const { settings } = portfolio;
-  const platforms = settings.socialLinks.some((link) => link.platform === "Behance")
-    ? [...socialPlatforms, "Behance" as const]
-    : socialPlatforms;
-  const socialInputs = platforms.map((platform) => {
-    const saved = settings.socialLinks.find((link) => link.platform === platform);
-    return `<div class="social-link-setting">
-      <label>${platform === "Other" ? "Other social link" : platform}<input type="url" data-social-platform="${platform}" value="${escapeHtml(saved?.url ?? "")}" placeholder="https://${platform.toLowerCase()}.com/your-name" /></label>
-      ${platform === "Other" ? `<label>Link name<input data-social-label value="${escapeHtml(saved?.label ?? "")}" maxlength="40" placeholder="Personal website" /></label>` : ""}
-    </div>`;
-  }).join("");
+  const socialInputs = settings.socialLinks.length
+    ? settings.socialLinks.map((link) => renderSocialLinkRow(link)).join("")
+    : renderSocialLinkRow();
   const resumePreview = settings.resumePdf
     ? `<div data-resume-preview-container class="[display:grid] [gap:8px]"><iframe data-resume-preview title="Current resume PDF preview" src="${escapeHtml(settings.resumePdf)}" class="[width:100%] [height:280px] [border:1px_solid_var(--line)] [border-radius:8px]"></iframe><a href="${escapeHtml(settings.resumePdf)}" target="_blank" rel="noreferrer">Open ${escapeHtml(settings.resumeFilename || "current resume")}</a></div>`
     : `<div data-resume-preview-container><p data-resume-empty class="[margin:0] [color:var(--muted)] [font-size:10px]">No resume uploaded.</p></div>`;
@@ -52,6 +42,7 @@ export function renderProfileSettingsSections(portfolio: Portfolio, account: { u
           <label>Phone number<input name="contactPhone" type="tel" value="${escapeHtml(settings.contactPhone)}" placeholder="+1 555 010 1234" /></label>
           <p class="[margin:0] [color:var(--muted)] [font-size:10px]">The account email above is also used as your public contact email.</p>
           <div class="social-links-settings [display:grid] [gap:12px]">${socialInputs}</div>
+          <button type="button" class="${buttonStyles.quietButtonClasses}" data-action="add-social-link">Add another link</button>
           <div class="image-upload-row [display:grid] [grid-template-columns:minmax(0,_1fr)_34px] [align-items:end] [gap:8px] [&_label]:[min-width:0]">
             <label>Resume / CV (PDF)<input name="resumePdfFile" type="file" accept="application/pdf,.pdf" /></label>
             <input type="checkbox" name="removeResumePdf" hidden />
@@ -65,6 +56,14 @@ export function renderProfileSettingsSections(portfolio: Portfolio, account: { u
         </details>
       `)}
   `;
+}
+
+export function renderSocialLinkRow(link: Pick<SocialLink, "label" | "url"> = { label: "", url: "" }): string {
+  return `<div class="social-link-setting [display:grid] [grid-template-columns:1fr_1.5fr_auto] [align-items:end] [gap:10px] max-[520px]:[grid-template-columns:1fr]">
+    <label>Social name<input data-social-name value="${escapeHtml(link.label)}" maxlength="40" placeholder="GitHub" /></label>
+    <label>Social link<input type="url" data-social-url value="${escapeHtml(link.url)}" placeholder="https://example.com/your-name" /></label>
+    <button type="button" class="${editorStyles.imageClearClasses}" data-action="remove-social-link" aria-label="Remove social link">×</button>
+  </div>`;
 }
 
 export function renderSkillsTab(settings: Settings): string {
@@ -195,27 +194,22 @@ export async function collectProfileContent(form: HTMLFormElement, settings: Set
     body: entry.querySelector<HTMLTextAreaElement>('[data-field="body"]')?.value.trim() ?? "",
   })).filter((section) => section.title && section.body);
 
-  const platforms = settings.socialLinks.some((link) => link.platform === "Behance")
-    ? [...socialPlatforms, "Behance" as const]
-    : socialPlatforms;
-  const socialLinks = platforms.map((platform): SocialLink | null => {
-    const input = form.querySelector<HTMLInputElement>(`[data-social-platform="${platform}"]`);
-    const url = input?.value.trim() ?? "";
-    if (!url) return null;
+  const socialLinks = [...form.querySelectorAll<HTMLElement>(".social-link-setting")].map((row): SocialLink | null => {
+    const label = row.querySelector<HTMLInputElement>("[data-social-name]")?.value.trim() ?? "";
+    const url = row.querySelector<HTMLInputElement>("[data-social-url]")?.value.trim() ?? "";
+    if (!label && !url) return null;
+    if (!label) throw new Error("Enter a name for each social link.");
+    if (!url) throw new Error(`Enter the URL for ${label}.`);
     let parsed: URL;
     try {
       parsed = new URL(url);
     } catch {
-      throw new Error(`Enter a valid ${platform} URL.`);
+      throw new Error(`Enter a valid URL for ${label}.`);
     }
     if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
-      throw new Error(`The ${platform} link must use http or https.`);
+      throw new Error(`The ${label} link must use http or https.`);
     }
-    const label = platform === "Other"
-      ? form.querySelector<HTMLInputElement>("[data-social-label]")?.value.trim() ?? ""
-      : "";
-    if (platform === "Other" && !label) throw new Error("Add a name for your other social link.");
-    return { platform, url: parsed.toString(), ...(label ? { label } : {}) };
+    return { label, url: parsed.toString() };
   }).filter((link): link is SocialLink => link !== null);
   const hasSkillControls = form.querySelector(".skill-catalog-list") !== null;
   const hasLanguageControls = form.querySelector(".language-list") !== null;

@@ -1,7 +1,7 @@
 import type { Portfolio, Project, ProofBlock } from "../../domain/portfolio";
 import { newId } from "../../domain/portfolio";
 import { emptyState, escapeHtml } from "../../shared/html";
-import { compressImageFile, youtubeEmbedUrl } from "../../shared/media";
+import { compressImageFile, spotifyEmbedUrl, youtubeEmbedUrl, youtubePlaylistEmbedUrl } from "../../shared/media";
 import { projectDateLabel } from "../../shared/project-date";
 import { renderSkillPicker } from "../../shared/skill-picker";
 import { coverToneClasses, formPlaceholderClasses } from "../../shared/style-utilities";
@@ -266,6 +266,8 @@ export function renderProjectModal(portfolio: Portfolio, existing?: Project): st
               <button type="button" data-add-block="paragraph">+ Text</button>
               <button type="button" data-add-block="image">+ Image</button>
               <button type="button" data-add-block="youtube">+ YouTube</button>
+              <button type="button" data-add-block="youtube-playlist">+ YouTube playlist</button>
+              <button type="button" data-add-block="spotify">+ Spotify</button>
               <button type="button" data-add-block="button">+ Link button</button>
             </div>
           </div>
@@ -332,9 +334,14 @@ export function renderProofBlock(block: ProofBlock, index: number): string {
       <label>Button URL<input aria-label="Button URL" name="proof-${index}-url" type="url" value="${escapeHtml(block.url ?? "")}" placeholder="https://example.com" /></label>
     `;
   } else {
-    const label = block.type === "youtube" ? "YouTube URL" : "Heading content";
-    const inputType = block.type === "youtube" ? 'type="url"' : "";
-    const placeholder = block.type === "youtube" ? "https://youtu.be/…" : "A little heading";
+    const mediaBlock = ["youtube", "youtube-playlist", "spotify"].includes(block.type);
+    const label = block.type === "youtube-playlist" ? "YouTube playlist URL"
+      : block.type === "spotify" ? "Spotify URL"
+        : block.type === "youtube" ? "YouTube URL" : "Heading content";
+    const inputType = mediaBlock ? 'type="url"' : "";
+    const placeholder = block.type === "youtube" ? "https://youtu.be/…"
+      : block.type === "youtube-playlist" ? "https://www.youtube.com/playlist?list=…"
+        : block.type === "spotify" ? "https://open.spotify.com/track/…" : "A little heading";
     field = `<input aria-label="${label}" name="proof-${index}-value" ${inputType} value="${escapeHtml(block.value)}" placeholder="${placeholder}" />`;
   }
 
@@ -424,6 +431,10 @@ export async function processProjectImageUploads(form: HTMLFormElement, project:
   }).filter((block) => block.type === "button" ? block.value || block.url : block.value);
   const invalidVideo = project.proof.find((block) => block.type === "youtube" && !youtubeEmbedUrl(block.value));
   if (invalidVideo) throw new Error(`This YouTube link is not recognized: ${invalidVideo.value}`);
+  const invalidPlaylist = project.proof.find((block) => block.type === "youtube-playlist" && !youtubePlaylistEmbedUrl(block.value));
+  if (invalidPlaylist) throw new Error(`This YouTube playlist link is not recognized: ${invalidPlaylist.value}`);
+  const invalidSpotify = project.proof.find((block) => block.type === "spotify" && !spotifyEmbedUrl(block.value));
+  if (invalidSpotify) throw new Error(`This Spotify link is not recognized: ${invalidSpotify.value}`);
   const invalidButton = project.proof.find((block) =>
     block.type === "button" && (!block.value || !isWebUrl(block.url ?? "")),
   );

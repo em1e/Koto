@@ -113,6 +113,8 @@ export function renderProjectTemplateModal(existing?: ProjectTemplate): string {
               <button type="button" data-template-add-block="paragraph">+ Text</button>
               <button type="button" data-template-add-block="image">+ Image</button>
               <button type="button" data-template-add-block="youtube">+ YouTube</button>
+              <button type="button" data-template-add-block="youtube-playlist">+ YouTube playlist</button>
+              <button type="button" data-template-add-block="spotify">+ Spotify</button>
               <button type="button" data-template-add-block="button">+ Link button</button>
             </div>
           </div>
@@ -141,7 +143,7 @@ function renderTemplateBlock(block: ProofBlock): string {
           <input type="hidden" name="templateBlockValue" value="${escapeHtml(block.value)}" />
         </span>
       `
-      : `<input name="templateBlockValue" ${block.type === "youtube" ? 'type="url"' : ""} value="${escapeHtml(block.value)}" placeholder="${block.type === "youtube" ? "https://youtu.be/…" : "Heading"}" />`;
+      : `<input name="templateBlockValue" ${["youtube", "youtube-playlist", "spotify"].includes(block.type) ? 'type="url"' : ""} value="${escapeHtml(block.value)}" placeholder="${block.type === "youtube" ? "https://youtu.be/…" : block.type === "youtube-playlist" ? "https://www.youtube.com/playlist?list=…" : block.type === "spotify" ? "https://open.spotify.com/track/…" : "Heading"}" />`;
   const blockType = escapeHtml(block.type);
 
   return `

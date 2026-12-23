@@ -148,6 +148,16 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("PUT /api/appearance-templates/{id}", a.requireAuth(a.handleSaveAppearanceTemplate))
 	mux.HandleFunc("DELETE /api/appearance-templates/{id}", a.requireAuth(a.handleDeleteAppearanceTemplate))
 	mux.HandleFunc("GET /api/portfolios/{username}", a.handleGetPublicPortfolio)
+	mux.HandleFunc("GET /api/portfolios/{username}/references", a.handleGetPublicReferences)
+	mux.HandleFunc("GET /api/portfolios/{username}/references/mine", a.requireReferenceAuth(a.handleGetMyReference))
+	mux.HandleFunc("POST /api/portfolios/{username}/references/mine", a.requireReferenceAuth(a.handleSaveMyReference))
+	mux.HandleFunc("DELETE /api/portfolios/{username}/references/mine", a.requireReferenceAuth(a.handleDeleteMyReference))
+	mux.HandleFunc("GET /api/references/google/start", a.handleGoogleReferenceLogin)
+	mux.HandleFunc("GET /api/references/google/callback", a.handleGoogleReferenceCallback)
+	mux.HandleFunc("GET /api/references/session", a.handleReferenceSession)
+	mux.HandleFunc("GET /api/portfolio/references", a.requireAuth(a.handleGetPortfolioReferences))
+	mux.HandleFunc("PATCH /api/portfolio/references/{id}", a.requireAuth(a.handleUpdatePortfolioReference))
+	mux.HandleFunc("DELETE /api/portfolio/references/{id}", a.requireAuth(a.handleDeletePortfolioReference))
 	mux.HandleFunc("POST /api/profile", a.requireAuth(a.handleUpdateProfile))
 	mux.HandleFunc("/", a.handleStatic)
 	return securityHeaders(mux)
@@ -205,7 +215,10 @@ CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);
 	if _, err := db.Exec(schema); err != nil {
 		return err
 	}
-	return migrateAppearanceTemplates(db)
+	if err := migrateAppearanceTemplates(db); err != nil {
+		return err
+	}
+	return initializeReferenceTables(db)
 }
 
 type storedAppearanceTemplate struct {
@@ -512,6 +525,7 @@ func (a *app) handleSaveOwnPortfolio(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	delete(portfolio, "appearanceTemplates")
+	delete(portfolio, "references")
 	var settings map[string]json.RawMessage
 	if err := json.Unmarshal(portfolio["settings"], &settings); err != nil {
 		writeError(w, http.StatusBadRequest, "Portfolio settings are missing or invalid.")

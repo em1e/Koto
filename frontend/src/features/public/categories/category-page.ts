@@ -35,6 +35,18 @@ export function renderCategoryPage(portfolio: Portfolio, slug: string, category:
   const featured = related.filter((project) => selected.has(project.id));
   const gallery = related.filter((project) => !selected.has(project.id));
   const relatedCertifications = renderCertificationsSection(portfolio, relatedCategoryIds);
+  const categoryReferences = (portfolio.references ?? []).filter((reference) => reference.categoryIds.includes(category.id));
+  const references = categoryReferences.length
+    ? `<section class="portfolio-references ${publicStyles.experiencePublicClasses}" aria-label="Recommendations">
+        <div class="${publicStyles.publicSectionHeadingClasses}"><div><h2>Recommendations</h2></div></div>
+        <div class="portfolio-reference-grid [display:grid] [grid-template-columns:repeat(auto-fit,_minmax(min(100%,_260px),_1fr))] [gap:14px]">
+          ${categoryReferences.map((reference) => `<article class="portfolio-reference-card [display:grid] [align-content:start] [gap:12px] [padding:20px] [border:1px_solid_var(--line)] [border-radius:var(--radius)] [background:var(--surface)]">
+            <header class="[display:flex] [align-items:center] [gap:10px]">${reference.authorPicture ? `<img src="${escapeHtml(reference.authorPicture)}" alt="" class="[width:38px] [height:38px] [border-radius:50%] [object-fit:cover]" loading="lazy" />` : ""}<b>${escapeHtml(reference.authorName)}</b></header>
+            <blockquote class="[margin:0] [white-space:pre-line] [color:var(--muted)] [font-size:12px] [line-height:1.75]">“${escapeHtml(reference.content)}”</blockquote>
+          </article>`).join("")}
+        </div>
+      </section>`
+    : "";
 
   const tags = [
     ...projectTagsForCategory(category.id, portfolio.categories, portfolio.projects),
@@ -85,9 +97,15 @@ export function renderCategoryPage(portfolio: Portfolio, slug: string, category:
     : "";
   const childLinks = children.length
     ? `
-      <nav class="${publicStyles.subcategoryNavigationPanelClasses}" aria-label="Sub-categories">
+      <nav class="${publicStyles.subcategoryNavigationPanelClasses} subcategory-navigation-layout-${portfolio.settings.categorySubcategoryLayout}" aria-label="Sub-categories">
         ${children.map((child) => `
-          <a href="/${encodeURIComponent(slug)}/${categoryPath(child.id, portfolio.categories)}">${escapeHtml(child.name)}</a>
+          <a href="/${encodeURIComponent(slug)}/${categoryPath(child.id, portfolio.categories)}">
+            ${portfolio.settings.categorySubcategoryLayout === "cards" && portfolio.settings.showCategoryBanners && (child.banner || child.media?.find((item) => item.type === "image")?.value)
+              ? `<img src="${escapeHtml(child.banner || child.media?.find((item) => item.type === "image")?.value || "")}" alt="" loading="lazy" />`
+              : ""}
+            <span>${escapeHtml(child.name)}</span>
+            ${portfolio.settings.categorySubcategoryLayout === "cards" && child.summary ? `<small>${escapeHtml(child.summary)}</small>` : ""}
+          </a>
         `).join("")}
       </nav>
     `
@@ -147,6 +165,7 @@ export function renderCategoryPage(portfolio: Portfolio, slug: string, category:
         ${tagList}
         ${media}
         ${childLinks}
+        ${references}
         ${relatedCertifications}
         ${featuredWork}
         <section class="category-gallery [padding-top:var(--category-page-spacing,_43px)] [padding-bottom:34px]">

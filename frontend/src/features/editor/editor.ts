@@ -4,9 +4,11 @@ import { compressImageFile } from "../../shared/media";
 import {
   ApiError,
   deleteAppearanceTemplate,
+  deletePortfolioReference,
   logout,
   saveAppearanceTemplate,
   savePortfolioPatch,
+  updatePortfolioReference,
   updateAccount,
   type Account,
   type PortfolioPatch,
@@ -47,6 +49,8 @@ import {
 } from "./templates";
 import { renderProjects } from "./projects";
 import { collectProfileEntry, renderProfileEntryModal, renderProfileTab } from "./profiles/profile-editor";
+import { renderSocialLinkRow } from "./profiles/profile-content";
+import { renderReferencesTab } from "./references";
 import {
   collectLanguagesContent,
   collectProfileContent,
@@ -63,7 +67,7 @@ import * as buttonStyles from "../../shared/styles/buttons";
 import * as commonStyles from "../../shared/styles/common";
 import * as editorStyles from "../../shared/styles/editor";
 
-type EditorTab = "projects" | "categories" | "experience" | "education" | "hobbies" | "certifications" | "skills" | "languages" | "settings" | "templates";
+type EditorTab = "projects" | "categories" | "experience" | "education" | "hobbies" | "certifications" | "skills" | "languages" | "settings" | "templates" | "references";
 
 function mergePortfolioPatches(current: PortfolioPatch | null, next: PortfolioPatch): PortfolioPatch {
   const merged: PortfolioPatch = {
@@ -151,6 +155,7 @@ export function startEditor(
       ["languages", "Languages", null],
       ["settings", "Settings", null],
       ["templates", "Project templates", null],
+      ["references", "References", portfolio.references?.length ?? 0],
     ] as const;
     const showProfilePicture = portfolio.settings.showProfilePicture && portfolio.settings.profilePicture;
     const avatarStyle = showProfilePicture
@@ -232,6 +237,7 @@ export function startEditor(
       const previewOpen = previewPreference ?? window.matchMedia("(min-width: 1100px)").matches;
       return renderSettings(portfolio, account, previewOpen, previewFullWidth);
     }
+    if (activeTab === "references") return renderReferencesTab(portfolio);
     return renderProjectTemplates(portfolio);
   }
 
@@ -450,7 +456,26 @@ export function startEditor(
 
   // run the action selected from an editor control
   async function handleAction(action: string, button: HTMLElement): Promise<void> {
-    if (action === "clear-resume") {
+    if (action === "save-reference-settings") {
+      const id = button.dataset.id;
+      const card = button.closest<HTMLElement>("[data-reference-id]");
+      if (!id || !card) return;
+      const categoryIds = [...card.querySelectorAll<HTMLInputElement>("[data-reference-category]:checked")].map((input) => input.value);
+      const visible = card.querySelector<HTMLInputElement>("[data-reference-visible]")?.checked ?? false;
+      const showOnHomepage = card.querySelector<HTMLInputElement>("[data-reference-homepage]")?.checked ?? false;
+      await updatePortfolioReference(id, { categoryIds, visible, showOnHomepage });
+      const reference = portfolio.references?.find((item) => item.id === id);
+      if (reference) Object.assign(reference, { categoryIds, visible, showOnHomepage });
+      notify("Reference display settings saved.");
+    } else if (action === "delete-reference") {
+      const id = button.dataset.id;
+      const reference = portfolio.references?.find((item) => item.id === id);
+      if (!id || !reference || !window.confirm(`Delete the reference from ${reference.authorName}?`)) return;
+      await deletePortfolioReference(id);
+      portfolio.references = (portfolio.references ?? []).filter((item) => item.id !== id);
+      renderActiveContent();
+      notify("Reference deleted.");
+    } else if (action === "clear-resume") {
       const form = button.closest<HTMLFormElement>("form");
       const stored = form?.querySelector<HTMLInputElement>('[name="resumePdfStored"]');
       const removed = form?.querySelector<HTMLInputElement>('[name="removeResumePdf"]');
@@ -505,6 +530,16 @@ export function startEditor(
       list.lastElementChild?.querySelector<HTMLInputElement>('[data-field="title"]')?.focus();
     } else if (action === "remove-custom-section") {
       button.closest<HTMLElement>(".custom-section-entry")?.remove();
+    } else if (action === "add-social-link") {
+      const list = button.closest<HTMLFormElement>('[data-form="settings"]')?.querySelector<HTMLElement>(".social-links-settings");
+      if (!list) return;
+      list.insertAdjacentHTML("beforeend", renderSocialLinkRow());
+      list.lastElementChild?.querySelector<HTMLInputElement>("[data-social-name]")?.focus();
+    } else if (action === "remove-social-link") {
+      const form = button.closest<HTMLFormElement>('[data-form="settings"]');
+      const list = form?.querySelector<HTMLElement>(".social-links-settings");
+      button.closest<HTMLElement>(".social-link-setting")?.remove();
+      if (list && !list.children.length) list.insertAdjacentHTML("beforeend", renderSocialLinkRow());
     } else if (action === "add-skill") {
       const list = button.closest<HTMLFormElement>('[data-form="skills"]')?.querySelector<HTMLElement>(".skill-catalog-list");
       if (!list) return;

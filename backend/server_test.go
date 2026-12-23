@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"path/filepath"
 	"testing"
 	"time"
@@ -472,6 +473,176 @@ func TestAppearanceTemplateMigrationMovesLegacyTemplates(t *testing.T) {
 	}
 	if bytes.Contains([]byte(migratedPayload), []byte(`"appearanceTemplates"`)) {
 		t.Fatal("legacy appearance templates remain in the portfolio payload")
+	}
+}
+
+func TestGoogleReferenceOAuthStartUsesConfiguredOriginAndSecureState(t *testing.T) {
+	app, server := testApp(t)
+	if _, err := app.db.Exec("INSERT INTO portfolios (user_id, payload) VALUES (1, ?)", `{"settings":{},"categories":[],"projects":[]}`); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("KOTO_GOOGLE_CLIENT_ID", "test-client-id")
+	t.Setenv("KOTO_GOOGLE_CLIENT_SECRET", "test-client-secret")
+	t.Setenv("KOTO_PUBLIC_ORIGIN", "https://www.yourkoto.com")
+	request, _ := http.NewRequest(http.MethodGet, server.URL+"/api/references/google/start?portfolio=mie", nil)
+	noRedirectClient := &http.Client{CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+		return http.ErrUseLastResponse
+	}}
+	response, err := noRedirectClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusFound {
+		t.Fatalf("Google OAuth start status = %d, want %d", response.StatusCode, http.StatusFound)
+	}
+	location, err := url.Parse(response.Header.Get("Location"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if location.Host != "accounts.google.com" ||
+		location.Query().Get("client_id") != "test-client-id" ||
+		location.Query().Get("redirect_uri") != "https://www.yourkoto.com/api/references/google/callback" ||
+		location.Query().Get("scope") != "openid email profile" {
+		t.Fatalf("unexpected Google authorization URL: %s", location)
+	}
+	cookies := response.Cookies()
+	if len(cookies) != 1 || cookies[0].Name != referenceStateCookieName || !cookies[0].HttpOnly || cookies[0].SameSite != http.SameSiteLaxMode {
+		t.Fatalf("OAuth state cookie is not protected: %#v", cookies)
+	}
+	var ownerID int64
+	if err := app.db.QueryRow("SELECT owner_user_id FROM reference_oauth_states WHERE state_hash = ?", tokenHash(cookies[0].Value)).Scan(&ownerID); err != nil {
+		t.Fatal(err)
+	}
+	if ownerID != 1 {
+		t.Fatalf("OAuth state owner = %d, want 1", ownerID)
+	}
+}
+
+func TestReferenceWriterAndOwnerManagement(t *testing.T) {
+	app, server := testApp(t)
+	if _, err := app.db.Exec("INSERT INTO portfolios (user_id, payload) VALUES (1, ?)", `{"settings":{},"categories":[{"id":"design","name":"Design"}],"projects":[]}`); err != nil {
+		t.Fatal(err)
+	}
+	writerToken := "writer-reference-session"
+	writerCSRF := "writer-reference-csrf"
+	expires := time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
+	if _, err := app.db.Exec(`INSERT INTO reference_sessions
+(token_hash, csrf_token, owner_user_id, provider_subject, author_name, author_picture, expires_at)
+VALUES (?, ?, 1, 'google-subject-1', 'Avery Example', 'https://lh3.googleusercontent.com/photo', ?)`,
+		tokenHash(writerToken), writerCSRF, expires); err != nil {
+		t.Fatal(err)
+	}
+
+	content := []byte(`{"content":"Working with this portfolio owner was thoughtful and collaborative."}`)
+	request, _ := http.NewRequest(http.MethodPost, server.URL+"/api/portfolios/mie/references/mine", bytes.NewReader(content))
+	request.AddCookie(&http.Cookie{Name: referenceSessionCookieName, Value: writerToken})
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Origin", server.URL)
+	request.Header.Set("X-CSRF-Token", writerCSRF)
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var created portfolioReference
+	if err := json.NewDecoder(response.Body).Decode(&created); err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK || created.AuthorName != "Avery Example" || created.Visible || len(created.CategoryIDs) != 0 {
+		t.Fatalf("submitted reference response = status %d, reference %#v", response.StatusCode, created)
+	}
+
+	request, _ = http.NewRequest(http.MethodGet, server.URL+"/api/portfolios/mie/references", nil)
+	response, err = http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var publicReferences []portfolioReference
+	if err := json.NewDecoder(response.Body).Decode(&publicReferences); err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if len(publicReferences) != 0 {
+		t.Fatalf("unapproved reference was publicly visible: %#v", publicReferences)
+	}
+
+	ownerCookie, ownerCSRF := loginForTest(t, server, "mie", "mie-test-password-2026")
+	update := []byte(`{"categoryIds":["design"],"visible":true,"showOnHomepage":true}`)
+	request, _ = http.NewRequest(http.MethodPatch, server.URL+"/api/portfolio/references/"+created.ID, bytes.NewReader(update))
+	request.AddCookie(ownerCookie)
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Origin", server.URL)
+	request.Header.Set("X-CSRF-Token", ownerCSRF)
+	response, err = http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("owner update status = %d, want %d", response.StatusCode, http.StatusNoContent)
+	}
+
+	request, _ = http.NewRequest(http.MethodGet, server.URL+"/api/portfolios/mie/references", nil)
+	response, err = http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.NewDecoder(response.Body).Decode(&publicReferences); err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if len(publicReferences) != 1 || publicReferences[0].ID != created.ID ||
+		!publicReferences[0].Visible || !publicReferences[0].ShowOnHomepage ||
+		len(publicReferences[0].CategoryIDs) != 1 || publicReferences[0].CategoryIDs[0] != "design" {
+		t.Fatalf("approved reference response = %#v", publicReferences)
+	}
+
+	invalidCategory := []byte(`{"categoryIds":["missing"],"visible":true,"showOnHomepage":false}`)
+	request, _ = http.NewRequest(http.MethodPatch, server.URL+"/api/portfolio/references/"+created.ID, bytes.NewReader(invalidCategory))
+	request.AddCookie(ownerCookie)
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Origin", server.URL)
+	request.Header.Set("X-CSRF-Token", ownerCSRF)
+	response, err = http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusBadRequest {
+		t.Fatalf("unknown category assignment status = %d, want %d", response.StatusCode, http.StatusBadRequest)
+	}
+
+	updatedContent := []byte(`{"content":"An updated recommendation with helpful details and context."}`)
+	request, _ = http.NewRequest(http.MethodPost, server.URL+"/api/portfolios/mie/references/mine", bytes.NewReader(updatedContent))
+	request.AddCookie(&http.Cookie{Name: referenceSessionCookieName, Value: writerToken})
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Origin", server.URL)
+	request.Header.Set("X-CSRF-Token", writerCSRF)
+	response, err = http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var edited portfolioReference
+	if err := json.NewDecoder(response.Body).Decode(&edited); err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK || edited.ID != created.ID || edited.Content != "An updated recommendation with helpful details and context." || !edited.Visible {
+		t.Fatalf("writer edit response = status %d, reference %#v", response.StatusCode, edited)
+	}
+
+	request, _ = http.NewRequest(http.MethodDelete, server.URL+"/api/portfolios/mie/references/mine", nil)
+	request.AddCookie(&http.Cookie{Name: referenceSessionCookieName, Value: writerToken})
+	request.Header.Set("Origin", server.URL)
+	request.Header.Set("X-CSRF-Token", writerCSRF)
+	response, err = http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("writer delete status = %d, want %d", response.StatusCode, http.StatusNoContent)
 	}
 }
 
