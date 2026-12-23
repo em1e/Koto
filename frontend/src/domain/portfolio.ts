@@ -403,6 +403,7 @@ export type Settings = {
   bodyFont: PortfolioFont;
   headingFont: PortfolioFont;
   typeScale: number;
+  contentWidth: number;
   sectionSpacing: number;
   projectColumns: 1 | 2 | 3 | 4 | 5;
   showProjectHover: boolean;
@@ -733,6 +734,7 @@ export const starterSettings: Settings = {
   bodyFont: "sans",
   headingFont: "serif",
   typeScale: 1,
+  contentWidth: 1120,
   sectionSpacing: 56,
   projectColumns: 3,
   showProjectHover: false,
@@ -1229,6 +1231,7 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
     settings.navBrandAlignment = starterSettings.navBrandAlignment;
   }
   settings.navFont ??= starterSettings.navFont;
+  settings.contentWidth = Math.min(1600, Math.max(760, settings.contentWidth ?? starterSettings.contentWidth));
   settings.navFontSize = Math.min(24, Math.max(8, settings.navFontSize ?? starterSettings.navFontSize));
   settings.navGap = Math.min(60, Math.max(0, settings.navGap ?? starterSettings.navGap));
   settings.navLinkPaddingX = Math.min(30, Math.max(0, settings.navLinkPaddingX ?? starterSettings.navLinkPaddingX));

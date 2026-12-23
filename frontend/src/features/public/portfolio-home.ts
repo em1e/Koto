@@ -142,7 +142,7 @@ export function renderPortfolioHome(portfolio: Portfolio, slug: string): string 
   const homepageSections = [...new Set(sectionOrder)].map((id) => orderedSections[id] ?? "").join("");
 
   return `
-    <div class="public-site ${settings.flexibleLayout ? "flexible-layout" : ""} section-background-${settings.sectionBackgroundMode} ${cardHoverEffectClass(settings.cardHoverEffect)} ${navigationVariantClass(settings.nav)} ${homepageLayoutClass(settings.homepageLayout)} ${heroAlignmentClass(settings.heroAlignment)} ${navigationLayoutClasses(settings.nav)} ${publicStyles.publicSiteClasses}">
+    <div class="public-site ${settings.flexibleLayout ? "flexible-layout" : ""} section-background-${settings.sectionBackgroundMode} ${cardHoverEffectClass(settings.cardHoverEffect)} ${navigationVariantClass(settings.nav)} ${homepageLayoutClass(settings.homepageLayout)} ${heroAlignmentClass(settings.heroAlignment)} ${navigationLayoutClasses(settings.nav)} ${publicStyles.publicSiteClasses}" style="--content-width:${settings.contentWidth}px">
       ${renderPublicNav(portfolio, slug)}
       <main class="${publicStyles.publicMainPortfolioHomeClasses}">
         ${homepageBanner}
@@ -317,7 +317,7 @@ export function renderPortfolioAboutPage(portfolio: Portfolio, slug: string): st
     ? `<section class="about-page-quote-section">${quote}</section>`
     : "";
   return `
-    <div class="public-site ${settings.flexibleLayout ? "flexible-layout" : ""} about-page-hero about-page-heading-align-${settings.aboutPageHeadingAlignment} section-background-${settings.sectionBackgroundMode} ${cardHoverEffectClass(settings.cardHoverEffect)} ${navigationVariantClass(settings.nav)} ${homepageLayoutClass(settings.homepageLayout)} ${navigationLayoutClasses(settings.nav)} ${publicStyles.publicSiteClasses}">
+    <div class="public-site ${settings.flexibleLayout ? "flexible-layout" : ""} about-page-hero about-page-heading-align-${settings.aboutPageHeadingAlignment} section-background-${settings.sectionBackgroundMode} ${cardHoverEffectClass(settings.cardHoverEffect)} ${navigationVariantClass(settings.nav)} ${homepageLayoutClass(settings.homepageLayout)} ${navigationLayoutClasses(settings.nav)} ${publicStyles.publicSiteClasses}" style="--content-width:${settings.contentWidth}px">
       ${renderPublicNav(portfolio, slug)}
       <main class="${publicStyles.publicMainPortfolioHomeClasses}">
         <section class="public-hero ${publicStyles.publicHeroClasses}">
@@ -364,7 +364,7 @@ export function renderPortfolioContactPage(portfolio: Portfolio, slug: string): 
       </form>`
     : settings.contactPageShowForm ? `<p class="contact-page-no-email">Contact form unavailable. Please use one of the contact links below.</p>` : "";
   return `
-    <div class="public-site ${settings.flexibleLayout ? "flexible-layout" : ""} contact-page section-background-${settings.sectionBackgroundMode} ${cardHoverEffectClass(settings.cardHoverEffect)} ${navigationVariantClass(settings.nav)} ${homepageLayoutClass(settings.homepageLayout)} ${navigationLayoutClasses(settings.nav)} ${publicStyles.publicSiteClasses}">
+    <div class="public-site ${settings.flexibleLayout ? "flexible-layout" : ""} contact-page section-background-${settings.sectionBackgroundMode} ${cardHoverEffectClass(settings.cardHoverEffect)} ${navigationVariantClass(settings.nav)} ${homepageLayoutClass(settings.homepageLayout)} ${navigationLayoutClasses(settings.nav)} ${publicStyles.publicSiteClasses}" style="--content-width:${settings.contentWidth}px">
       ${renderPublicNav(portfolio, slug)}
       <main class="${publicStyles.publicMainPortfolioHomeClasses}">
         <section class="public-hero ${publicStyles.publicHeroClasses}">

@@ -292,6 +292,68 @@ func TestPortfolioPatchPreservesUnchangedDataAndUsesETags(t *testing.T) {
 	}
 }
 
+func TestAppearanceTemplateSettingsPatchUpdatesOnlyNamedTemplate(t *testing.T) {
+	_, server := testApp(t)
+	cookie, csrf := loginForTest(t, server, "mie", "mie-test-password-2026")
+
+	payload := []byte(`{"portfolio":{"settings":{},"categories":[],"projects":[],"projectTemplates":[],"appearanceTemplates":[{"id":"keep","name":"Keep name","settings":{"background":"#111111","typeScale":1}},{"id":"other","name":"Other theme","settings":{"background":"#222222"}}]}}`)
+	request, _ := http.NewRequest(http.MethodPut, server.URL+"/api/portfolio", bytes.NewReader(payload))
+	request.AddCookie(cookie)
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Origin", server.URL)
+	request.Header.Set("X-CSRF-Token", csrf)
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("initial portfolio save status = %d", response.StatusCode)
+	}
+
+	patch := []byte(`{"appearanceTemplateSettings":{"keep":{"background":"#abcdef","typeScale":1.1,"portfolioPath":"must-not-overwrite-account-path"}}}`)
+	request, _ = http.NewRequest(http.MethodPatch, server.URL+"/api/portfolio", bytes.NewReader(patch))
+	request.AddCookie(cookie)
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Origin", server.URL)
+	request.Header.Set("X-CSRF-Token", csrf)
+	response, err = http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("appearance template patch status = %d", response.StatusCode)
+	}
+
+	response, err = http.Get(server.URL + "/api/portfolios/mie")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	var saved struct {
+		AppearanceTemplates []struct {
+			ID       string         `json:"id"`
+			Name     string         `json:"name"`
+			Settings map[string]any `json:"settings"`
+		} `json:"appearanceTemplates"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&saved); err != nil {
+		t.Fatal(err)
+	}
+	if len(saved.AppearanceTemplates) != 2 {
+		t.Fatalf("appearance template count = %d, want 2", len(saved.AppearanceTemplates))
+	}
+	updated := saved.AppearanceTemplates[0]
+	if updated.ID != "keep" || updated.Name != "Keep name" || updated.Settings["background"] != "#abcdef" || updated.Settings["typeScale"] != 1.1 {
+		t.Fatalf("updated appearance template = %#v", updated)
+	}
+	unchanged := saved.AppearanceTemplates[1]
+	if unchanged.ID != "other" || unchanged.Name != "Other theme" || unchanged.Settings["background"] != "#222222" {
+		t.Fatalf("unrelated appearance template was changed: %#v", unchanged)
+	}
+}
+
 func TestMutationsRequireOriginAndCSRF(t *testing.T) {
 	_, server := testApp(t)
 	cookie, _ := loginForTest(t, server, "mie", "mie-test-password-2026")

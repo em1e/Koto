@@ -20,6 +20,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -410,6 +411,7 @@ func (a *app) handlePatchOwnPortfolio(w http.ResponseWriter, r *http.Request) {
 	}
 	paths := make([]string, 0)
 	values := make([]string, 0)
+	templateSettings := make(map[string]string)
 	for key, raw := range patch {
 		if !json.Valid(raw) {
 			writeError(w, http.StatusBadRequest, "The portfolio update contains invalid JSON.")
@@ -433,24 +435,74 @@ func (a *app) handlePatchOwnPortfolio(w http.ResponseWriter, r *http.Request) {
 		case "projects", "categories", "projectTemplates", "appearanceTemplates":
 			paths = append(paths, `$."`+key+`"`)
 			values = append(values, string(raw))
+		case "appearanceTemplateSettings":
+			var updates map[string]json.RawMessage
+			if err := json.Unmarshal(raw, &updates); err != nil || len(updates) == 0 {
+				writeError(w, http.StatusBadRequest, "The appearance template update is invalid.")
+				return
+			}
+			for id, settingsRaw := range updates {
+				if strings.TrimSpace(id) == "" {
+					writeError(w, http.StatusBadRequest, "The appearance template update contains an invalid template ID.")
+					return
+				}
+				var settings map[string]json.RawMessage
+				if err := json.Unmarshal(settingsRaw, &settings); err != nil || len(settings) == 0 {
+					writeError(w, http.StatusBadRequest, "The appearance template settings are invalid.")
+					return
+				}
+				safeSettings := make(map[string]json.RawMessage, len(settings))
+				for setting := range settings {
+					if !settingKeyPattern.MatchString(setting) {
+						writeError(w, http.StatusBadRequest, "The appearance template settings contain an invalid field.")
+						return
+					}
+					if setting != "portfolioPath" {
+						safeSettings[setting] = settings[setting]
+					}
+				}
+				if len(safeSettings) == 0 {
+					writeError(w, http.StatusBadRequest, "The appearance template settings are invalid.")
+					return
+				}
+				safeSettingsJSON, err := json.Marshal(safeSettings)
+				if err != nil {
+					writeError(w, http.StatusBadRequest, "The appearance template settings are invalid.")
+					return
+				}
+				templateSettings[id] = string(safeSettingsJSON)
+			}
 		default:
 			writeError(w, http.StatusBadRequest, "The portfolio update contains an unsupported field.")
 			return
 		}
 	}
-	if len(paths) == 0 {
+	if len(paths) == 0 && len(templateSettings) == 0 {
 		writeError(w, http.StatusBadRequest, "The portfolio update is empty.")
 		return
 	}
 
 	query := "UPDATE portfolios SET payload = json_set(payload"
-	args := make([]any, 0, len(paths)*2+1)
+	args := make([]any, 0, len(paths)*2+len(templateSettings)*2+1)
 	for index, path := range paths {
 		query += ", ?, json(?)"
 		args = append(args, path, values[index])
 	}
+	templateIDs := make([]string, 0, len(templateSettings))
+	for id := range templateSettings {
+		templateIDs = append(templateIDs, id)
+	}
+	sort.Strings(templateIDs)
+	for _, id := range templateIDs {
+		query += `, '$."appearanceTemplates"[' || (SELECT CAST(key AS INTEGER) FROM json_each(payload, '$.appearanceTemplates') WHERE json_extract(value, '$.id') = ?) || '].settings', json(?)`
+		args = append(args, id, templateSettings[id])
+	}
 	query += "), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE user_id = ?"
 	args = append(args, session.Account.ID)
+	for _, id := range templateIDs {
+		query += " AND EXISTS (SELECT 1 FROM json_each(payload, '$.appearanceTemplates') WHERE json_extract(value, '$.id') = ?)"
+		args = append(args, id)
+	}
 	result, err := a.db.Exec(query, args...)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Could not save this portfolio update.")
@@ -462,6 +514,10 @@ func (a *app) handlePatchOwnPortfolio(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if changed == 0 {
+		if len(templateIDs) > 0 {
+			writeError(w, http.StatusNotFound, "The appearance template could not be found.")
+			return
+		}
 		writeError(w, http.StatusNotFound, "The portfolio has not been created yet.")
 		return
 	}

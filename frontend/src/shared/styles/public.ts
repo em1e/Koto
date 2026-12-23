@@ -107,14 +107,14 @@ export const publicSiteClasses = [
 
 export const publicMainClasses = [
   "public-main category-public-main [.live-preview-frame_&]:[width:100%]",
-  "[.live-preview-frame_&]:[padding:0_12px] [width:min(1120px,_100%)] [margin:0_auto]",
+  "[.live-preview-frame_&]:[padding:0_12px] [width:min(var(--content-width,_1120px),_100%)] [margin:0_auto]",
   "[padding:0_clamp(22px,_6vw,_80px)] [.nav-left_&]:[width:100%] [.nav-left_&]:[grid-column:2]",
   "[.nav-left_&]:[grid-row:1] [.nav-right_&]:[width:100%] [.nav-right_&]:[grid-column:2]",
   "[.nav-right_&]:[grid-row:1] [.nav-right_&]:[grid-column:1]",
   "[.nav-bottom_&]:[padding-bottom:65px] max-[780px]:[padding-right:22px]",
   "max-[780px]:[padding-left:22px] max-[560px]:[padding-right:16px]",
   "max-[560px]:[padding-left:16px] [.preview-fullwidth_.live-preview-frame_&]:[width:100%]",
-  "[.preview-fullwidth_.live-preview-frame_&]:[max-width:1280px]",
+  "[.preview-fullwidth_.live-preview-frame_&]:[max-width:var(--content-width,_1280px)]",
   "[.preview-fullwidth_.live-preview-frame_&]:[margin:0_auto]",
   "[.preview-fullwidth_.live-preview-frame_&]:[padding:0_clamp(22px,_6vw,_92px)] [padding-top:0]",
   "max-[560px]:[padding-top:20px]",
@@ -133,14 +133,14 @@ export const categoryHeroClasses = [
 
 export const publicMainCategoryPageClasses = [
   "public-main public-not-found [.live-preview-frame_&]:[width:100%]",
-  "[.live-preview-frame_&]:[padding:0_12px] [width:min(1120px,_100%)] [margin:0_auto]",
+  "[.live-preview-frame_&]:[padding:0_12px] [width:min(var(--content-width,_1120px),_100%)] [margin:0_auto]",
   "[padding:0_clamp(22px,_6vw,_80px)] [.nav-left_&]:[width:100%] [.nav-left_&]:[grid-column:2]",
   "[.nav-left_&]:[grid-row:1] [.nav-right_&]:[width:100%] [.nav-right_&]:[grid-column:2]",
   "[.nav-right_&]:[grid-row:1] [.nav-right_&]:[grid-column:1]",
   "[.nav-bottom_&]:[padding-bottom:65px] max-[780px]:[padding-right:22px]",
   "max-[780px]:[padding-left:22px] max-[560px]:[padding-right:16px]",
   "max-[560px]:[padding-left:16px] [.preview-fullwidth_.live-preview-frame_&]:[width:100%]",
-  "[.preview-fullwidth_.live-preview-frame_&]:[max-width:1280px]",
+  "[.preview-fullwidth_.live-preview-frame_&]:[max-width:var(--content-width,_1280px)]",
   "[.preview-fullwidth_.live-preview-frame_&]:[margin:0_auto]",
   "[.preview-fullwidth_.live-preview-frame_&]:[padding:0_clamp(22px,_6vw,_92px)]",
   "[&_>_span]:[color:var(--accent)] [&_>_span]:[font-size:25px] [min-height:calc(100vh_-_72px)]",
@@ -176,14 +176,14 @@ export const homepageBannerClasses = [
 
 export const publicMainPortfolioHomeClasses = [
   "public-main [.live-preview-frame_&]:[width:100%] [.live-preview-frame_&]:[padding:0_12px] [min-width:0] [max-width:100%]",
-  "[width:min(1120px,_100%)] [margin:0_auto] [padding:0_clamp(22px,_6vw,_80px)]",
+  "[width:min(var(--content-width,_1120px),_100%)] [margin:0_auto] [padding:0_clamp(22px,_6vw,_80px)]",
   "[.nav-left_&]:[width:100%] [.nav-left_&]:[grid-column:2] [.nav-left_&]:[grid-row:1]",
   "[.nav-right_&]:[width:100%] [.nav-right_&]:[grid-column:1] [.nav-right_&]:[grid-row:1]",
   "[.nav-bottom_&]:[padding-bottom:65px]",
   "max-[780px]:[padding-right:22px] max-[780px]:[padding-left:22px]",
   "max-[560px]:[padding-right:16px] max-[560px]:[padding-left:16px]",
   "[.preview-fullwidth_.live-preview-frame_&]:[width:100%]",
-  "[.preview-fullwidth_.live-preview-frame_&]:[max-width:1280px]",
+  "[.preview-fullwidth_.live-preview-frame_&]:[max-width:var(--content-width,_1280px)]",
   "[.preview-fullwidth_.live-preview-frame_&]:[margin:0_auto]",
   "[.preview-fullwidth_.live-preview-frame_&]:[padding:0_clamp(22px,_6vw,_92px)]",
 ].join(" ");
@@ -429,7 +429,7 @@ export const footerContentPanelClasses = [
 ].join(" ");
 
 export const footerContentInnerClasses = [
-  "footer-content-inner [width:100%] [max-width:1120px] [margin:0_auto]",
+  "footer-content-inner [width:100%] [max-width:var(--content-width,_1120px)] [margin:0_auto]",
   "[display:grid] [grid-template-columns:repeat(auto-fit,_minmax(130px,_1fr))]",
   "[justify-items:start] [gap:14px_22px]",
 ].join(" ");

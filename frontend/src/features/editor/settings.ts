@@ -406,6 +406,11 @@ function renderLookAndFeel(settings: Settings, templates: Portfolio["appearanceT
       <label>Body font<select name="bodyFont">${renderFontOptions(settings.bodyFont)}</select></label>
       ${renderDateFormatControl(settings)}
       <label>Global section heading alignment<select name="globalHeadingAlignment">${renderSelectOptions(["left", "center", "right"], settings.globalHeadingAlignment)}</select></label>
+      <label class="range-label [grid-template-columns:1fr_auto] [align-items:center] [&_input]:[grid-column:1_/_-1] [&_input]:[width:100%] [&_input]:[accent-color:var(--accent)]">
+        Portfolio content width
+        <span data-content-width-value>${settings.contentWidth}px</span>
+        <input name="contentWidth" type="range" min="760" max="1600" step="40" value="${settings.contentWidth}" />
+      </label>
       ${renderToggle("useSectionAlignmentOverrides", "Override alignment for individual sections", settings.useSectionAlignmentOverrides)}
       <div class="conditional-settings [display:grid] [gap:18px]" data-visible-when="useSectionAlignmentOverrides">
         ${renderAlignmentControl("aboutHeadingAlignment", "About heading", settings.aboutHeadingAlignment)}
@@ -1647,6 +1652,7 @@ export function collectSettings(form: HTMLFormElement, settings: Settings): Sett
     footerRadius: Number(data.get("footerRadius") ?? settings.footerRadius),
     bodyFont: String(data.get("bodyFont") || settings.bodyFont) as Settings["bodyFont"],
     headingFont: String(data.get("headingFont") || settings.headingFont) as Settings["headingFont"],
+    contentWidth: Number(data.get("contentWidth") ?? settings.contentWidth),
     globalHeadingAlignment: String(data.get("globalHeadingAlignment") || settings.globalHeadingAlignment) as TextAlignment,
     useSectionAlignmentOverrides: data.get("useSectionAlignmentOverrides") === "on",
     density: String(data.get("density") || settings.density) as Settings["density"],
@@ -1869,6 +1875,8 @@ export function bindSettingsPreview(form: HTMLFormElement, portfolio: Portfolio)
     });
     const typeScaleValue = document.querySelector<HTMLSpanElement>(".type-scale-value");
     if (typeScaleValue) typeScaleValue.textContent = `${Math.round(settings.typeScale * 100)}%`;
+    const contentWidthValue = form.querySelector<HTMLElement>("[data-content-width-value]");
+    if (contentWidthValue) contentWidthValue.textContent = `${settings.contentWidth}px`;
     const backgroundValue = form.querySelector<HTMLInputElement>('input[name="background"]')?.nextElementSibling;
     if (backgroundValue) backgroundValue.textContent = background;
     for (const [field, value] of [["profilePicture", settings.profilePicture], ["homepageBanner", settings.homepageBanner], ["backgroundImage", settings.backgroundImage]] as const) {
@@ -1957,6 +1965,7 @@ function renderPreviewDocument(
     "--font-body": portfolioFontFamily(settings.bodyFont),
     "--serif": portfolioFontFamily(settings.headingFont),
     "--type-scale": String(settings.typeScale),
+    "--content-width": `${settings.contentWidth}px`,
     "--banner-height": `${settings.homepageBannerHeight}vh`,
     "--hero-space-above": `${settings.heroSpaceAbove}px`,
     "--hero-space-below": `${settings.heroSpaceBelow}px`,

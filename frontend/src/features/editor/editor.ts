@@ -57,13 +57,27 @@ import * as editorStyles from "../../shared/styles/editor";
 type EditorTab = "projects" | "categories" | "experience" | "education" | "hobbies" | "certifications" | "skills" | "languages" | "settings" | "templates";
 
 function mergePortfolioPatches(current: PortfolioPatch | null, next: PortfolioPatch): PortfolioPatch {
-  return {
+  const merged: PortfolioPatch = {
     settings: { ...current?.settings, ...next.settings },
     projects: next.projects ?? current?.projects,
     categories: next.categories ?? current?.categories,
     projectTemplates: next.projectTemplates ?? current?.projectTemplates,
     appearanceTemplates: next.appearanceTemplates ?? current?.appearanceTemplates,
   };
+  const appearanceTemplateSettings = {
+    ...current?.appearanceTemplateSettings,
+    ...next.appearanceTemplateSettings,
+  };
+  if (Object.keys(appearanceTemplateSettings).length > 0) {
+    merged.appearanceTemplateSettings = appearanceTemplateSettings;
+  }
+  return merged;
+}
+
+function appearanceSettingsSnapshot(settings: Settings | Partial<Settings>): Partial<Settings> {
+  const snapshot = structuredClone(settings);
+  delete snapshot.portfolioPath;
+  return snapshot;
 }
 
 function hasPortfolioPatch(patch: PortfolioPatch): boolean {
@@ -72,7 +86,8 @@ function hasPortfolioPatch(patch: PortfolioPatch): boolean {
     || patch.projects
     || patch.categories
     || patch.projectTemplates
-    || patch.appearanceTemplates,
+    || patch.appearanceTemplates
+    || (patch.appearanceTemplateSettings && Object.keys(patch.appearanceTemplateSettings).length > 0),
   );
 }
 
@@ -595,7 +610,7 @@ export function startEditor(
       portfolio.appearanceTemplates.push({
         id: newId(),
         name: name.trim().slice(0, 60),
-        settings: structuredClone(settings),
+        settings: appearanceSettingsSnapshot(settings),
       });
       await persistAndWait({ appearanceTemplates: portfolio.appearanceTemplates });
     } else if (action === "duplicate-appearance-template") {
@@ -608,7 +623,7 @@ export function startEditor(
       portfolio.appearanceTemplates.push({
         id: newId(),
         name: name.trim().slice(0, 60),
-        settings: structuredClone(source.settings),
+        settings: appearanceSettingsSnapshot(source.settings),
       });
       await persistAndWait({ appearanceTemplates: portfolio.appearanceTemplates });
     } else if (action === "overwrite-appearance-template") {
@@ -616,8 +631,10 @@ export function startEditor(
       const form = app.querySelector<HTMLFormElement>('[data-form="settings"]');
       if (!template || !form || !window.confirm(`Overwrite "${template.name}" with the current settings?`)) return;
       if (!await saveSettingsBeforeTemplateAction(form)) return;
-      template.settings = structuredClone(portfolio.settings);
-      await persistAndWait({ appearanceTemplates: portfolio.appearanceTemplates });
+      template.settings = appearanceSettingsSnapshot(portfolio.settings);
+      await persistAndWait({
+        appearanceTemplateSettings: { [template.id]: template.settings },
+      });
     } else if (action === "apply-appearance-template") {
       const template = portfolio.appearanceTemplates.find((item) => item.id === button.dataset.id);
       const form = app.querySelector<HTMLFormElement>('[data-form="settings"]');
