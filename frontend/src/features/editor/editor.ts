@@ -64,12 +64,14 @@ function mergePortfolioPatches(current: PortfolioPatch | null, next: PortfolioPa
     projectTemplates: next.projectTemplates ?? current?.projectTemplates,
     appearanceTemplates: next.appearanceTemplates ?? current?.appearanceTemplates,
   };
-  const appearanceTemplateSettings = {
-    ...current?.appearanceTemplateSettings,
-    ...next.appearanceTemplateSettings,
-  };
-  if (Object.keys(appearanceTemplateSettings).length > 0) {
-    merged.appearanceTemplateSettings = appearanceTemplateSettings;
+  const appearanceTemplateSettings = new Map(
+    (current?.appearanceTemplateSettings ?? []).map((update) => [update.id, update]),
+  );
+  for (const update of next.appearanceTemplateSettings ?? []) {
+    appearanceTemplateSettings.set(update.id, update);
+  }
+  if (appearanceTemplateSettings.size > 0) {
+    merged.appearanceTemplateSettings = [...appearanceTemplateSettings.values()];
   }
   return merged;
 }
@@ -87,7 +89,7 @@ function hasPortfolioPatch(patch: PortfolioPatch): boolean {
     || patch.categories
     || patch.projectTemplates
     || patch.appearanceTemplates
-    || (patch.appearanceTemplateSettings && Object.keys(patch.appearanceTemplateSettings).length > 0),
+    || (patch.appearanceTemplateSettings && patch.appearanceTemplateSettings.length > 0),
   );
 }
 
@@ -631,9 +633,15 @@ export function startEditor(
       const form = app.querySelector<HTMLFormElement>('[data-form="settings"]');
       if (!template || !form || !window.confirm(`Overwrite "${template.name}" with the current settings?`)) return;
       if (!await saveSettingsBeforeTemplateAction(form)) return;
+      const templateIndex = portfolio.appearanceTemplates.findIndex((item) => item.id === template.id);
+      if (templateIndex < 0) return;
       template.settings = appearanceSettingsSnapshot(portfolio.settings);
       await persistAndWait({
-        appearanceTemplateSettings: { [template.id]: template.settings },
+        appearanceTemplateSettings: [{
+          id: template.id,
+          index: templateIndex,
+          settings: template.settings,
+        }],
       });
     } else if (action === "apply-appearance-template") {
       const template = portfolio.appearanceTemplates.find((item) => item.id === button.dataset.id);

@@ -161,12 +161,16 @@ export function renderPortfolioHome(portfolio: Portfolio, slug: string): string 
   `;
 }
 
-function renderSkillNames(skillIds: string[] | undefined, settings: Portfolio["settings"]): string {
+function renderSkillNames(
+  skillIds: string[] | undefined,
+  settings: Portfolio["settings"],
+  useButtonStyles = false,
+): string {
   const skills = (skillIds ?? [])
     .map((id) => settings.skillCatalog.find((skill) => skill.id === id)?.name)
     .filter((name): name is string => Boolean(name));
   return skills.length
-    ? `<div class="[display:flex] [flex-wrap:wrap] [gap:5px] [margin-top:8px]">${skills.map((skill) => `<span class="${commonStyles.tagClasses}">${escapeHtml(skill)}</span>`).join("")}</div>`
+    ? `<div class="experience-skill-tags [display:flex] [flex-wrap:wrap] [gap:5px] [margin-top:8px]">${skills.map((skill) => `<span class="${useButtonStyles ? "portfolio-button [cursor:default]" : commonStyles.tagClasses}">${escapeHtml(skill)}</span>`).join("")}</div>`
     : "";
 }
 
@@ -573,7 +577,7 @@ function renderEducationSection(items: Portfolio["settings"]["education"], portf
             const institution = settings.showEducationOrganization && item.qualification && item.institution ? `<p class="experience-organization [margin:0_0_6px] [color:var(--muted)] [font-size:11px]">${escapeHtml(item.institution)}</p>` : "";
             const location = settings.showEducationLocation && item.location ? `<span>${escapeHtml(item.location)}</span>` : "";
             const description = settings.showEducationDescription && item.description ? `<p class="${publicStyles.experienceDescriptionClasses}">${escapeHtml(item.description)}</p>` : "";
-            const skills = renderSkillNames(item.skillIds, settings);
+            const skills = renderSkillNames(item.skillIds, settings, true);
             const evidence = settings.showEducationEvidence && item.evidenceImages.length
               ? `<div class="experience-evidence [display:flex] [flex-wrap:wrap] [gap:9px] [margin-top:12px] [&_img]:[width:110px] [&_img]:[height:85px] [&_img]:[border-radius:5px] [&_img]:[object-fit:cover]">${item.evidenceImages.map((src) => `<img src="${escapeHtml(src)}" alt="" loading="lazy" />`).join("")}</div>`
               : "";

@@ -20,7 +20,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -411,7 +410,12 @@ func (a *app) handlePatchOwnPortfolio(w http.ResponseWriter, r *http.Request) {
 	}
 	paths := make([]string, 0)
 	values := make([]string, 0)
-	templateSettings := make(map[string]string)
+	type appearanceTemplateUpdate struct {
+		id       string
+		index    int
+		settings string
+	}
+	templateSettings := make([]appearanceTemplateUpdate, 0)
 	for key, raw := range patch {
 		if !json.Valid(raw) {
 			writeError(w, http.StatusBadRequest, "The portfolio update contains invalid JSON.")
@@ -436,18 +440,22 @@ func (a *app) handlePatchOwnPortfolio(w http.ResponseWriter, r *http.Request) {
 			paths = append(paths, `$."`+key+`"`)
 			values = append(values, string(raw))
 		case "appearanceTemplateSettings":
-			var updates map[string]json.RawMessage
+			var updates []struct {
+				ID       string          `json:"id"`
+				Index    int             `json:"index"`
+				Settings json.RawMessage `json:"settings"`
+			}
 			if err := json.Unmarshal(raw, &updates); err != nil || len(updates) == 0 {
 				writeError(w, http.StatusBadRequest, "The appearance template update is invalid.")
 				return
 			}
-			for id, settingsRaw := range updates {
-				if strings.TrimSpace(id) == "" {
+			for _, update := range updates {
+				if strings.TrimSpace(update.ID) == "" || update.Index < 0 || update.Index > 10000 {
 					writeError(w, http.StatusBadRequest, "The appearance template update contains an invalid template ID.")
 					return
 				}
 				var settings map[string]json.RawMessage
-				if err := json.Unmarshal(settingsRaw, &settings); err != nil || len(settings) == 0 {
+				if err := json.Unmarshal(update.Settings, &settings); err != nil || len(settings) == 0 {
 					writeError(w, http.StatusBadRequest, "The appearance template settings are invalid.")
 					return
 				}
@@ -470,7 +478,11 @@ func (a *app) handlePatchOwnPortfolio(w http.ResponseWriter, r *http.Request) {
 					writeError(w, http.StatusBadRequest, "The appearance template settings are invalid.")
 					return
 				}
-				templateSettings[id] = string(safeSettingsJSON)
+				templateSettings = append(templateSettings, appearanceTemplateUpdate{
+					id:       update.ID,
+					index:    update.Index,
+					settings: string(safeSettingsJSON),
+				})
 			}
 		default:
 			writeError(w, http.StatusBadRequest, "The portfolio update contains an unsupported field.")
@@ -483,28 +495,24 @@ func (a *app) handlePatchOwnPortfolio(w http.ResponseWriter, r *http.Request) {
 	}
 
 	query := "UPDATE portfolios SET payload = json_set(payload"
-	args := make([]any, 0, len(paths)*2+len(templateSettings)*2+1)
+	args := make([]any, 0, len(paths)*2+len(templateSettings)*4+1)
 	for index, path := range paths {
 		query += ", ?, json(?)"
 		args = append(args, path, values[index])
 	}
-	templateIDs := make([]string, 0, len(templateSettings))
-	for id := range templateSettings {
-		templateIDs = append(templateIDs, id)
-	}
-	sort.Strings(templateIDs)
-	for _, id := range templateIDs {
-		query += `, '$."appearanceTemplates"[' || (SELECT CAST(key AS INTEGER) FROM json_each(payload, '$.appearanceTemplates') WHERE json_extract(value, '$.id') = ?) || '].settings', json(?)`
-		args = append(args, id, templateSettings[id])
+	for _, update := range templateSettings {
+		query += ", ?, json(?)"
+		args = append(args, fmt.Sprintf("$.appearanceTemplates[%d].settings", update.index), update.settings)
 	}
 	query += "), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE user_id = ?"
 	args = append(args, session.Account.ID)
-	for _, id := range templateIDs {
-		query += " AND EXISTS (SELECT 1 FROM json_each(payload, '$.appearanceTemplates') WHERE json_extract(value, '$.id') = ?)"
-		args = append(args, id)
+	for _, update := range templateSettings {
+		query += " AND json_extract(payload, ?) = ?"
+		args = append(args, fmt.Sprintf("$.appearanceTemplates[%d].id", update.index), update.id)
 	}
 	result, err := a.db.Exec(query, args...)
 	if err != nil {
+		log.Printf("patch portfolio update: %v", err)
 		writeError(w, http.StatusInternalServerError, "Could not save this portfolio update.")
 		return
 	}
@@ -514,7 +522,7 @@ func (a *app) handlePatchOwnPortfolio(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if changed == 0 {
-		if len(templateIDs) > 0 {
+		if len(templateSettings) > 0 {
 			writeError(w, http.StatusNotFound, "The appearance template could not be found.")
 			return
 		}

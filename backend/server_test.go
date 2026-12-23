@@ -311,7 +311,7 @@ func TestAppearanceTemplateSettingsPatchUpdatesOnlyNamedTemplate(t *testing.T) {
 		t.Fatalf("initial portfolio save status = %d", response.StatusCode)
 	}
 
-	patch := []byte(`{"appearanceTemplateSettings":{"keep":{"background":"#abcdef","typeScale":1.1,"portfolioPath":"must-not-overwrite-account-path"}}}`)
+	patch := []byte(`{"appearanceTemplateSettings":[{"id":"keep","index":0,"settings":{"background":"#abcdef","typeScale":1.1,"portfolioPath":"must-not-overwrite-account-path"}}]}`)
 	request, _ = http.NewRequest(http.MethodPatch, server.URL+"/api/portfolio", bytes.NewReader(patch))
 	request.AddCookie(cookie)
 	request.Header.Set("Content-Type", "application/json")
@@ -351,6 +351,21 @@ func TestAppearanceTemplateSettingsPatchUpdatesOnlyNamedTemplate(t *testing.T) {
 	unchanged := saved.AppearanceTemplates[1]
 	if unchanged.ID != "other" || unchanged.Name != "Other theme" || unchanged.Settings["background"] != "#222222" {
 		t.Fatalf("unrelated appearance template was changed: %#v", unchanged)
+	}
+
+	wrongIndexPatch := []byte(`{"appearanceTemplateSettings":[{"id":"keep","index":1,"settings":{"background":"#000000"}}]}`)
+	request, _ = http.NewRequest(http.MethodPatch, server.URL+"/api/portfolio", bytes.NewReader(wrongIndexPatch))
+	request.AddCookie(cookie)
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Origin", server.URL)
+	request.Header.Set("X-CSRF-Token", csrf)
+	response, err = http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusNotFound {
+		t.Fatalf("patch with mismatched template index status = %d, want %d", response.StatusCode, http.StatusNotFound)
 	}
 }
 

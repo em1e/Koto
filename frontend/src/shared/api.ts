@@ -7,7 +7,11 @@ export type PortfolioPatch = {
   categories?: Portfolio["categories"];
   projectTemplates?: Portfolio["projectTemplates"];
   appearanceTemplates?: Portfolio["appearanceTemplates"];
-  appearanceTemplateSettings?: Record<string, Partial<Settings>>;
+  appearanceTemplateSettings?: Array<{
+    id: string;
+    index: number;
+    settings: Partial<Settings>;
+  }>;
 };
 type SessionResponse = { authenticated: boolean; user?: Account; csrfToken?: string };
 
