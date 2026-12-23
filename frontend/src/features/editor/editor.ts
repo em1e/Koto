@@ -341,6 +341,28 @@ export function startEditor(
     }, 3500);
   }
 
+  async function withAppearanceTemplateSaving<T>(operation: () => Promise<T>): Promise<T> {
+    saveState = "saving";
+    updateSaveStatus();
+    try {
+      const result = await operation();
+      saveState = saveWorkerActive || savePending ? "saving" : "saved";
+      updateSaveStatus();
+      return result;
+    } catch (error) {
+      saveState = "error";
+      updateSaveStatus();
+      throw error;
+    }
+  }
+
+  function saveAppearanceTemplateWithStatus(
+    template: Portfolio["appearanceTemplates"][number],
+    position: number,
+  ): Promise<void> {
+    return withAppearanceTemplateSaving(() => saveAppearanceTemplate(template, position));
+  }
+
   // clear the currently open dialog
   function closeModal(): void {
     app.querySelectorAll<HTMLImageElement>("#modal-root img[data-hobby-preview-url]").forEach((image) => {
@@ -608,9 +630,10 @@ export function startEditor(
         name: name.trim().slice(0, 60),
         settings: appearanceSettingsSnapshot(portfolio.settings),
       };
-      await saveAppearanceTemplate(template, portfolio.appearanceTemplates.length);
+      await saveAppearanceTemplateWithStatus(template, portfolio.appearanceTemplates.length);
       portfolio.appearanceTemplates.push(template);
       renderActiveContent();
+      notify("Theme template saved.");
     } else if (action === "duplicate-appearance-template") {
       const source = portfolio.appearanceTemplates.find((item) => item.id === button.dataset.id);
       const form = app.querySelector<HTMLFormElement>('[data-form="settings"]');
@@ -623,9 +646,10 @@ export function startEditor(
         name: name.trim().slice(0, 60),
         settings: appearanceSettingsSnapshot(source.settings),
       };
-      await saveAppearanceTemplate(template, portfolio.appearanceTemplates.length);
+      await saveAppearanceTemplateWithStatus(template, portfolio.appearanceTemplates.length);
       portfolio.appearanceTemplates.push(template);
       renderActiveContent();
+      notify("Theme template duplicated.");
     } else if (action === "overwrite-appearance-template") {
       const template = portfolio.appearanceTemplates.find((item) => item.id === button.dataset.id);
       const form = app.querySelector<HTMLFormElement>('[data-form="settings"]');
@@ -637,9 +661,10 @@ export function startEditor(
         ...template,
         settings: appearanceSettingsSnapshot(portfolio.settings),
       };
-      await saveAppearanceTemplate(updatedTemplate, templateIndex);
+      await saveAppearanceTemplateWithStatus(updatedTemplate, templateIndex);
       portfolio.appearanceTemplates[templateIndex] = updatedTemplate;
       renderActiveContent();
+      notify("Theme template overwritten.");
     } else if (action === "apply-appearance-template") {
       const template = portfolio.appearanceTemplates.find((item) => item.id === button.dataset.id);
       const form = app.querySelector<HTMLFormElement>('[data-form="settings"]');
@@ -649,9 +674,10 @@ export function startEditor(
     } else if (action === "delete-appearance-template") {
       const template = portfolio.appearanceTemplates.find((item) => item.id === button.dataset.id);
       if (!template || !window.confirm(`Delete the "${template.name}" theme?`)) return;
-      await deleteAppearanceTemplate(template.id);
+      await withAppearanceTemplateSaving(() => deleteAppearanceTemplate(template.id));
       portfolio.appearanceTemplates = portfolio.appearanceTemplates.filter((item) => item.id !== template.id);
       renderActiveContent();
+      notify("Theme template deleted.");
     } else if (action === "logout") {
       void logout()
         .then(() => window.location.assign("/login"))

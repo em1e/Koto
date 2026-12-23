@@ -372,6 +372,39 @@ func TestAppearanceTemplateCRUDUsesSeparateStorage(t *testing.T) {
 		t.Fatalf("unrelated appearance template was changed: %#v", unchanged)
 	}
 
+	create := []byte(`{"name":"New theme","position":2,"settings":{"background":"#333333"}}`)
+	request, _ = http.NewRequest(http.MethodPut, server.URL+"/api/appearance-templates/new", bytes.NewReader(create))
+	request.AddCookie(cookie)
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Origin", server.URL)
+	request.Header.Set("X-CSRF-Token", csrf)
+	response, err = http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("new appearance template creation status = %d", response.StatusCode)
+	}
+
+	ownRequest, _ = http.NewRequest(http.MethodGet, server.URL+"/api/portfolio", nil)
+	ownRequest.AddCookie(cookie)
+	response, err = http.DefaultClient.Do(ownRequest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.NewDecoder(response.Body).Decode(&saved); err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if got := len(saved.Portfolio.AppearanceTemplates); got != 3 {
+		t.Fatalf("appearance template count after create = %d, want 3", got)
+	}
+	created := saved.Portfolio.AppearanceTemplates[2]
+	if created.ID != "new" || created.Name != "New theme" || created.Settings["background"] != "#333333" {
+		t.Fatalf("created appearance template = %#v", created)
+	}
+
 	public, err := http.Get(server.URL + "/api/portfolios/mie")
 	if err != nil {
 		t.Fatal(err)
