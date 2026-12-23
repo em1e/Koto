@@ -22,6 +22,7 @@ export type Category = {
   bannerPositionX: number;
   bannerPositionY: number;
   media?: ProofBlock[];
+  photoGalleryLayout?: "grid" | "masonry" | "strip";
 };
 
 export type Project = {
@@ -1310,6 +1311,7 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
       bannerPositionX: category.bannerPositionX ?? 50,
       bannerPositionY: category.bannerPositionY ?? 50,
       media: category.media ?? [],
+      photoGalleryLayout: category.photoGalleryLayout ?? "grid",
     })),
     projects: portfolio.projects.map((project) => ({
       ...project,

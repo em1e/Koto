@@ -285,7 +285,16 @@ export function renderCategoryModal(portfolio: Portfolio, existing?: Category, p
             ${bannerPosition}
           </div>
           <div class="${editorStyles.categoryMediaEditorClasses}">
-            <h3>Category images</h3>
+            <h3>Photo gallery and videos</h3>
+            <p class="[margin:0] [color:var(--muted)] [font-size:10px]">Photos are shown in a gallery on this category page. Choose a gallery layout below.</p>
+            <label>
+              Photo gallery layout
+              <select name="photoGalleryLayout">
+                <option value="grid" ${existing?.photoGalleryLayout !== "masonry" && existing?.photoGalleryLayout !== "strip" ? "selected" : ""}>Grid</option>
+                <option value="masonry" ${existing?.photoGalleryLayout === "masonry" ? "selected" : ""}>Masonry</option>
+                <option value="strip" ${existing?.photoGalleryLayout === "strip" ? "selected" : ""}>Horizontal strip</option>
+              </select>
+            </label>
             ${existingImages}
             <label>
               Add images
@@ -331,6 +340,7 @@ export function collectCategory(form: HTMLFormElement, existing?: Category): Cat
     bannerPositionX: Number(data.get("bannerPositionX") ?? existing?.bannerPositionX ?? 50),
     bannerPositionY: Number(data.get("bannerPositionY") ?? existing?.bannerPositionY ?? 50),
     media,
+    photoGalleryLayout: String(data.get("photoGalleryLayout") || existing?.photoGalleryLayout || "grid") as Category["photoGalleryLayout"],
   };
   return category;
 }

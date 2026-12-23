@@ -16,6 +16,7 @@ import {
 } from "../../shared/style-utilities";
 import { renderFeaturedProject, renderGalleryCard } from "./projects/project-view";
 import { renderCategoryLink, renderPublicNav } from "./shared/public-navigation";
+import { renderPublicPageHeader } from "./shared/page-header";
 import { hasAboutContact, hasAboutHobbyContent, hasAboutPage } from "./shared/about-page";
 import { dateRangeLabel, formatPortfolioDate } from "../../shared/project-date";
 import * as commonStyles from "../../shared/styles/common";
@@ -342,12 +343,16 @@ export function renderPortfolioAboutPage(portfolio: Portfolio, slug: string): st
     <div class="public-site ${settings.flexibleLayout ? "flexible-layout" : ""} about-page-hero about-page-heading-align-${settings.aboutPageHeadingAlignment} section-background-${settings.sectionBackgroundMode} ${cardHoverEffectClass(settings.cardHoverEffect)} ${navigationVariantClass(settings.nav)} ${homepageLayoutClass(settings.homepageLayout)} ${navigationLayoutClasses(settings.nav)} ${publicStyles.publicSiteClasses}" style="--content-width:${settings.contentWidth}px">
       ${renderPublicNav(portfolio, slug)}
       <main class="${publicStyles.publicMainPortfolioHomeClasses}">
-        <section class="public-hero ${publicStyles.publicHeroClasses}">
-          <div class="${publicStyles.heroCopyClasses}">
-            <a class="public-back-link [display:inline-block] [margin-bottom:20px] [color:var(--muted)] [font-size:10px] [text-decoration:none]" href="/${encodeURIComponent(slug)}">← Back to portfolio</a>
-            ${settings.showAboutPageHeading ? `<h1>${escapeHtml(settings.aboutPageTitle || "About me")}</h1>` : ""}
-          </div>
-        </section>
+        ${settings.showAboutPageHeading ? renderPublicPageHeader({
+          backHref: `/${encodeURIComponent(slug)}`,
+          backText: "Back to portfolio",
+          title: settings.aboutPageTitle || "About me",
+          alignment: settings.aboutPageHeadingAlignment,
+        }) : renderPublicPageHeader({
+          backHref: `/${encodeURIComponent(slug)}`,
+          backText: "Back to portfolio",
+          alignment: settings.aboutPageHeadingAlignment,
+        })}
         ${aboutIntroSection}
         ${quoteSection}
         ${skillsOverview}

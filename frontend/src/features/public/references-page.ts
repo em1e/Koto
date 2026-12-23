@@ -7,6 +7,7 @@ import {
 import { escapeHtml } from "../../shared/html";
 import { renderPortfolioFooter } from "./portfolio-home";
 import { renderPublicNav } from "./shared/public-navigation";
+import { renderPublicPageHeader } from "./shared/page-header";
 import * as publicStyles from "../../shared/styles/public";
 
 export function renderReferenceCards(references: Reference[]): string {
@@ -66,13 +67,13 @@ export function renderReferencesPage(
     <div class="public-site ${portfolio.settings.flexibleLayout ? "flexible-layout" : ""} references-page section-background-${portfolio.settings.sectionBackgroundMode} ${publicStyles.publicSiteClasses}" style="--content-width:${portfolio.settings.contentWidth}px">
       ${renderPublicNav(portfolio, slug)}
       <main class="${publicStyles.publicMainPortfolioHomeClasses} references-layout-${portfolio.settings.referencesPageLayout}">
-        <section class="public-hero ${publicStyles.publicHeroClasses}">
-          <div class="${publicStyles.heroCopyClasses}">
-            <a class="public-back-link" href="/${encodeURIComponent(slug)}">← Back to portfolio</a>
-            <h1>${escapeHtml(portfolio.settings.referencesPageTitle || "Recommendations")}</h1>
-            ${portfolio.settings.referencesPageShowIntroduction && portfolio.settings.referencesPageDescription ? `<p>${escapeHtml(portfolio.settings.referencesPageDescription)}</p>` : ""}
-          </div>
-        </section>
+        ${renderPublicPageHeader({
+          backHref: `/${encodeURIComponent(slug)}`,
+          backText: "Back to portfolio",
+          title: portfolio.settings.referencesPageTitle || "Recommendations",
+          description: portfolio.settings.referencesPageShowIntroduction ? portfolio.settings.referencesPageDescription : "",
+          alignment: portfolio.settings.heroAlignment,
+        })}
         ${recommendationsEnabled ? "" : `<p class="[margin:28px_auto] [max-width:760px] [color:var(--muted)] [font-size:12px] [text-align:center]">Recommendations are currently disabled for this portfolio.</p>`}
         ${writerPanel}
         ${recommendationsEnabled ? renderReferenceCards(portfolio.settings.referencesPageShowDate ? visibleReferences : visibleReferences.map((reference) => ({ ...reference, createdAt: "" }))) : ""}

@@ -4,6 +4,7 @@ import { cardHoverEffectClass, headingAlignmentClass, navigationLayoutClasses, n
 import { youtubeEmbedUrl } from "../../../shared/media";
 import { renderFeaturedProject, renderGalleryCard } from "../projects/project-view";
 import { renderPublicNav } from "../shared/public-navigation";
+import { renderPublicPageHeader } from "../shared/page-header";
 import { renderCertificationsSection, renderPortfolioFooter } from "../portfolio-home";
 import * as buttonStyles from "../../../shared/styles/buttons";
 import * as commonStyles from "../../../shared/styles/common";
@@ -68,6 +69,9 @@ export function renderCategoryPage(portfolio: Portfolio, slug: string, category:
       <div class="${publicStyles.categoryBannerClasses}" style="background-image:url('${escapeHtml(bannerImage)}');background-position:${category.bannerPositionX}% ${category.bannerPositionY}%"></div>
     `
     : "";
+  const photoGalleryLayout = category.photoGalleryLayout === "masonry" || category.photoGalleryLayout === "strip"
+    ? category.photoGalleryLayout
+    : "grid";
   const tagList = portfolio.settings.showCategoryTags && tags.length
     ? `
       <div class="${publicStyles.categoryTagPanelClasses}">
@@ -76,24 +80,29 @@ export function renderCategoryPage(portfolio: Portfolio, slug: string, category:
       </div>
     `
     : "";
-  const media = categoryImages.length
+  const photoGallery = categoryImages.some((item) => item.type === "image")
+    ? `
+      <section class="category-photo-gallery category-photo-gallery-${photoGalleryLayout}">
+        <div class="${publicStyles.publicSectionHeadingClasses}">
+          <div><h2>Photo gallery</h2></div>
+        </div>
+        <div class="category-photo-gallery-items">
+          ${categoryImages.filter((item) => item.type === "image").map((item) => `
+            <figure><img src="${escapeHtml(item.value)}" alt="${escapeHtml(category.name)}" loading="lazy" /></figure>
+          `).join("")}
+        </div>
+      </section>
+    `
+    : "";
+  const videoMedia = categoryImages.filter((item) => item.type === "youtube");
+  const media = videoMedia.length
     ? `
       <section class="${publicStyles.categoryMediaPanelClasses}">
-        ${categoryImages.map((item) => {
-          if (item.type === "image") {
-            return `
-              <div class="category-media-item">
-                <img class="category-media-image" src="${escapeHtml(item.value)}" alt="" loading="lazy" />
-              </div>
-            `;
-          }
-
-          return `
+        ${videoMedia.map((item) => `
             <div class="category-media-item">
               <iframe class="youtube-embed category-youtube" src="${youtubeEmbedUrl(item.value) ?? ""}" title="${escapeHtml(category.name)} video" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
             </div>
-          `;
-        }).join("")}
+          `).join("")}
       </section>
     `
     : "";
@@ -157,14 +166,17 @@ export function renderCategoryPage(portfolio: Portfolio, slug: string, category:
     <div class="public-site ${portfolio.settings.flexibleLayout ? "flexible-layout" : ""} section-background-${portfolio.settings.sectionBackgroundMode} ${cardHoverEffectClass(portfolio.settings.cardHoverEffect)} ${navigationVariantClass(portfolio.settings.nav)} ${navigationLayoutClasses(portfolio.settings.nav)} ${publicStyles.publicSiteClasses}" style="--content-width:${portfolio.settings.contentWidth}px">
       ${renderPublicNav(portfolio, slug)}
       <main class="${publicStyles.publicMainClasses}">
+        ${renderPublicPageHeader({
+          backHref,
+          backText: parentCategory ? "Back to category" : "Back to portfolio",
+          title: category.name,
+          summary: category.summary,
+          description: category.description || `A collection of ${category.name.toLowerCase()} projects.`,
+          alignment: portfolio.settings.heroAlignment,
+        })}
         ${banner}
-        <a class="public-back-link [display:inline-block] [color:var(--muted)] [font-size:10px] [text-decoration:none] [&:hover]:[color:var(--accent)]" href="${backHref}">← Back</a>
-        <section class="${publicStyles.categoryHeroClasses}">
-          <h1>${escapeHtml(category.name)}</h1>
-          ${category.summary ? `<p class="[margin:0_0_8px] [font-weight:600]">${escapeHtml(category.summary)}</p>` : ""}
-          <p>${escapeHtml(category.description || `A collection of ${category.name.toLowerCase()} projects.`)}</p>
-        </section>
         ${tagList}
+        ${photoGallery}
         ${media}
         ${childLinks}
         ${references}

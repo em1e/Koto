@@ -235,8 +235,9 @@ function renderAboutPageSettingsFields(settings: Settings): string {
           <label>Section heading<input name="aboutPageSkillsHeading" value="${escapeHtml(settings.aboutPageSkillsHeading)}" maxlength="60" /></label>
           <input type="hidden" name="aboutSkillLayout" value="${settings.aboutSkillLayout}" />
           ${renderLayoutTemplates(settings, "aboutSkills")}
+          <label>Skills grouping<select name="aboutPageSkillGrouping"><option value="flat" ${settings.aboutPageSkillGrouping === "flat" ? "selected" : ""}>One group</option><option value="sections" ${settings.aboutPageSkillGrouping === "sections" ? "selected" : ""}>Group by skill sections</option></select></label>
+          <p class="[margin:-8px_0_0] [color:var(--muted)] [font-size:10px] [line-height:1.6]">Create sections and assign each skill to one in the Skills tab. Enable “Show on About page” for each section.</p>
           ${renderSettingsSubtopic("Advanced About page skills layout", `
-            <label>Skill arrangement<select name="aboutPageSkillGrouping">${renderSelectOptions(["flat", "sections"], settings.aboutPageSkillGrouping)}</select></label>
             <label>Skill button alignment<select name="aboutPageSkillButtonAlignment">${renderSelectOptions(["left", "center", "right"], settings.aboutPageSkillButtonAlignment)}</select></label>
             ${renderToggle("aboutPageSkillShowProficiency", "Show skill proficiency", settings.aboutPageSkillShowProficiency)}
             ${renderToggle("aboutPageSkillShowRelatedWork", "Show related projects and experience", settings.aboutPageSkillShowRelatedWork)}
