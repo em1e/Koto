@@ -21,3 +21,5 @@ services:
         sync: false
       - key: KOTO_USER_2_INITIAL_PWD
         sync: false
+      - key: KOTO_USER_3_INITIAL_PWD
+        sync: false

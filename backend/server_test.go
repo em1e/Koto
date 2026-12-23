@@ -27,6 +27,7 @@ func testApp(t *testing.T) (*app, *httptest.Server) {
 	accounts := []bootstrapAccount{
 		{key: "mie", username: "mie", password: "mie-test-password-2026"},
 		{key: "manda", username: "manda", password: "manda-test-password-2026"},
+		{key: "markus", username: "markus", password: "markus-test-password-2026"},
 	}
 	if err := provisionAccounts(db, accounts); err != nil {
 		t.Fatal(err)

@@ -19,6 +19,7 @@ func configuredAccounts() ([]bootstrapAccount, error) {
 	accounts := []bootstrapAccount{
 		{key: "mie", username: "mie", emailEnv: "KOTO_USER_1_EMAIL", password: os.Getenv("KOTO_USER_1_INITIAL_PWD")},
 		{key: "manda", username: "manda", emailEnv: "KOTO_USER_2_EMAIL", password: os.Getenv("KOTO_USER_2_INITIAL_PWD")},
+		{key: "markus", username: "markus", emailEnv: "KOTO_USER_3_EMAIL", password: os.Getenv("KOTO_USER_3_INITIAL_PWD")},
 	}
 	for _, account := range accounts {
 		if account.password == "" {
