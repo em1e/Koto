@@ -181,6 +181,10 @@ function renderReferencesPageSettings(settings: Settings): string {
     <label>Introduction<textarea name="referencesPageDescription" rows="3" maxlength="240">${escapeHtml(settings.referencesPageDescription)}</textarea></label>
     <label>Recommendation layout<select name="referencesPageLayout">${renderSelectOptions(["cards", "list"], settings.referencesPageLayout)}</select></label>
     ${renderToggle("referencesPageShowDate", "Show recommendation date", settings.referencesPageShowDate)}
+    ${renderSettingsSubtopic("Advanced recommendations page layout", `
+      ${renderAlignmentControl("referencesPageHeadingAlignment", "Header text alignment", settings.referencesPageHeadingAlignment)}
+      <p class="[margin:0] [color:var(--muted)] [font-size:10px]">This aligns the page title and introduction. The back link remains on the left.</p>
+    `)}
   `);
 }
 
@@ -577,6 +581,10 @@ function renderContactPageSettings(settings: Settings): string {
     <div class="conditional-settings [&[hidden]]:[display:none] [display:grid] [gap:16px]" data-visible-when="showContactPage">
       <label>Page heading<input name="contactPageTitle" value="${escapeHtml(settings.contactPageTitle)}" maxlength="80" /></label>
       <label>Introduction<textarea name="contactPageText" rows="4" maxlength="500" placeholder="Tell visitors what they can contact you about.">${escapeHtml(settings.contactPageText)}</textarea></label>
+      ${renderSettingsSubtopic("Advanced Contact page layout", `
+        ${renderAlignmentControl("contactPageHeadingAlignment", "Header text alignment", settings.contactPageHeadingAlignment)}
+        <p class="[margin:0] [color:var(--muted)] [font-size:10px]">This aligns the page title and introduction. The back link remains on the left.</p>
+      `)}
       <p class="[margin:0] [color:var(--muted)] [font-size:10px] [line-height:1.6]">Visitors can use a short message form that opens their email app. Your email, phone, location, and social links are managed under Account.</p>
     </div>
   `);
@@ -1259,6 +1267,10 @@ function renderCategorySettings(settings: Settings): string {
       </label>
     `)}
     ${renderSettingsSubtopic("Category page content", `
+      ${renderSettingsSubtopic("Advanced category page layout", `
+        ${renderAlignmentControl("categoryPageHeadingAlignment", "Header text alignment", settings.categoryPageHeadingAlignment)}
+        <p class="[margin:0] [color:var(--muted)] [font-size:10px]">This aligns the category title and description. The back link remains on the left.</p>
+      `)}
       <label>Sub-category layout<select name="categorySubcategoryLayout">${renderSelectOptions(["buttons", "cards", "list"], settings.categorySubcategoryLayout)}</select></label>
       ${renderToggle("showCategoryTags", "Show tags and skills on category pages", settings.showCategoryTags)}
       <div class="conditional-settings [display:grid] [gap:18px]" data-visible-when="showCategoryTags">
@@ -1461,6 +1473,7 @@ export function collectSettings(form: HTMLFormElement, settings: Settings): Sett
     referencesPageLayout: String(data.get("referencesPageLayout") || settings.referencesPageLayout) as Settings["referencesPageLayout"],
     referencesPageShowIntroduction: checkboxValue("referencesPageShowIntroduction", settings.referencesPageShowIntroduction),
     referencesPageShowDate: checkboxValue("referencesPageShowDate", settings.referencesPageShowDate),
+    referencesPageHeadingAlignment: String(data.get("referencesPageHeadingAlignment") || settings.referencesPageHeadingAlignment) as Settings["referencesPageHeadingAlignment"],
     showRecommendations: checkboxValue("showRecommendations", settings.showRecommendations),
     showHomepageBanner: data.get("showHomepageBanner") === "on",
     homepageBanner: data.get("removeHomepageBanner") === "on" ? "" : String(data.get("homepageBannerStored") || settings.homepageBanner),
@@ -1544,6 +1557,7 @@ export function collectSettings(form: HTMLFormElement, settings: Settings): Sett
     showContactPage: checkboxValue("showContactPage", settings.showContactPage),
     contactPageTitle: String(data.get("contactPageTitle") || settings.contactPageTitle).trim(),
     contactPageText: String(data.get("contactPageText") || "").trim(),
+    contactPageHeadingAlignment: String(data.get("contactPageHeadingAlignment") || settings.contactPageHeadingAlignment) as Settings["contactPageHeadingAlignment"],
     contactPageShowEmail: checkboxValue("contactPageShowEmail", settings.contactPageShowEmail),
     contactPageShowPhone: checkboxValue("contactPageShowPhone", settings.contactPageShowPhone),
     contactPageShowLocation: checkboxValue("contactPageShowLocation", settings.contactPageShowLocation),
@@ -1563,6 +1577,7 @@ export function collectSettings(form: HTMLFormElement, settings: Settings): Sett
     showCategoryTagsHeading: Boolean(String(data.get("categoryTagsHeading") ?? "").trim()),
     categoryTagsHeadingAlignment: String(data.get("categoryTagsHeadingAlignment") || settings.categoryTagsHeadingAlignment) as TextAlignment,
     categoryPageSpacing: Number(data.get("categoryPageSpacing") || settings.categoryPageSpacing),
+    categoryPageHeadingAlignment: String(data.get("categoryPageHeadingAlignment") || settings.categoryPageHeadingAlignment) as Settings["categoryPageHeadingAlignment"],
     featuredWorkHeading: String(data.get("featuredWorkHeading") || "").trim(),
     showFeaturedWorkHeading: Boolean(String(data.get("featuredWorkHeading") ?? "").trim()),
     categoryGalleryHeading: String(data.get("categoryGalleryHeading") || "").trim(),

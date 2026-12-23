@@ -394,13 +394,13 @@ export function renderPortfolioContactPage(portfolio: Portfolio, slug: string): 
     <div class="public-site ${settings.flexibleLayout ? "flexible-layout" : ""} contact-page section-background-${settings.sectionBackgroundMode} ${cardHoverEffectClass(settings.cardHoverEffect)} ${navigationVariantClass(settings.nav)} ${homepageLayoutClass(settings.homepageLayout)} ${navigationLayoutClasses(settings.nav)} ${publicStyles.publicSiteClasses}" style="--content-width:${settings.contentWidth}px">
       ${renderPublicNav(portfolio, slug)}
       <main class="${publicStyles.publicMainPortfolioHomeClasses}">
-        <section class="public-hero ${publicStyles.publicHeroClasses}">
-          <div class="${publicStyles.heroCopyClasses}">
-            <a class="public-back-link [display:inline-block] [margin-bottom:20px] [color:var(--muted)] [font-size:10px] [text-decoration:none]" href="/${encodeURIComponent(slug)}">← Back to portfolio</a>
-            <h1>${escapeHtml(settings.contactPageTitle || "Get in touch")}</h1>
-            ${settings.contactPageText.trim() ? `<p>${escapeHtml(settings.contactPageText)}</p>` : ""}
-          </div>
-        </section>
+        ${renderPublicPageHeader({
+          backHref: `/${encodeURIComponent(slug)}`,
+          backText: "Back to portfolio",
+          title: settings.contactPageTitle || "Get in touch",
+          description: settings.contactPageText,
+          alignment: settings.contactPageHeadingAlignment,
+        })}
         ${details.length || socials || contactForm ? `<section class="contact-page-content ${publicStyles.experiencePublicClasses}" aria-label="Contact information and message form">
           <div class="${publicStyles.experienceContentPanelClasses}">
             ${details.length || socials ? `<div class="contact-page-details">${details.join("")}${socials}</div>` : ""}

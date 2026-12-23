@@ -1,5 +1,4 @@
 import { escapeHtml } from "../../../shared/html";
-import * as publicStyles from "../../../shared/styles/public";
 import * as commonStyles from "../../../shared/styles/common";
 
 type PublicPageHeaderOptions = {
@@ -20,13 +19,13 @@ export function renderPublicPageHeader({
   alignment,
 }: PublicPageHeaderOptions): string {
   return `
-    <section class="public-hero public-subpage-hero ${publicStyles.publicHeroClasses} page-heading-align-${alignment}">
-      <div class="${publicStyles.heroCopyClasses}">
-        <a class="public-page-back" href="${escapeHtml(backHref)}">← ${escapeHtml(backText)}</a>
+    <header class="public-page-heading page-heading-align-${alignment}">
+      <a class="public-page-back" href="${escapeHtml(backHref)}">← ${escapeHtml(backText)}</a>
+      <div class="public-page-heading-content">
         ${title ? `<h1>${escapeHtml(title)}</h1>` : ""}
         ${summary ? `<p class="public-page-summary ${commonStyles.eyebrowClasses}">${escapeHtml(summary)}</p>` : ""}
         ${description ? `<p>${escapeHtml(description)}</p>` : ""}
       </div>
-    </section>
+    </header>
   `;
 }

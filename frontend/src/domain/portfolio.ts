@@ -183,6 +183,7 @@ export type Settings = {
   referencesPageLayout: "cards" | "list";
   referencesPageShowIntroduction: boolean;
   referencesPageShowDate: boolean;
+  referencesPageHeadingAlignment: TextAlignment;
   showRecommendations: boolean;
   showAboutPageIntroduction: boolean;
   showHobbyGalleryOnAboutPage: boolean;
@@ -291,6 +292,7 @@ export type Settings = {
   categorySectionHeading: string;
   showCategorySectionHeading: boolean;
   categorySectionHeadingAlignment: TextAlignment;
+  categoryPageHeadingAlignment: TextAlignment;
   projectSectionHeading: string;
   showProjectSectionHeading: boolean;
   projectSectionHeadingAlignment: TextAlignment;
@@ -470,6 +472,7 @@ export type Settings = {
   showContactPage: boolean;
   contactPageTitle: string;
   contactPageText: string;
+  contactPageHeadingAlignment: TextAlignment;
   contactPageShowEmail: boolean;
   contactPageShowPhone: boolean;
   contactPageShowLocation: boolean;
@@ -523,6 +526,7 @@ export const starterSettings: Settings = {
   referencesPageLayout: "cards",
   referencesPageShowIntroduction: true,
   referencesPageShowDate: false,
+  referencesPageHeadingAlignment: "left",
   showRecommendations: true,
   showAboutPageIntroduction: true,
   showHobbyGalleryOnAboutPage: true,
@@ -631,6 +635,7 @@ export const starterSettings: Settings = {
   categorySectionHeading: "Explore by category",
   showCategorySectionHeading: true,
   categorySectionHeadingAlignment: "left",
+  categoryPageHeadingAlignment: "left",
   projectSectionHeading: "Selected work",
   showProjectSectionHeading: true,
   projectSectionHeadingAlignment: "left",
@@ -810,6 +815,7 @@ export const starterSettings: Settings = {
   showContactPage: false,
   contactPageTitle: "Get in touch",
   contactPageText: "",
+  contactPageHeadingAlignment: "left",
   contactPageShowEmail: true,
   contactPageShowPhone: true,
   contactPageShowLocation: true,
@@ -891,6 +897,7 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
   settings.referencesPageLayout ??= starterSettings.referencesPageLayout;
   settings.referencesPageShowIntroduction ??= starterSettings.referencesPageShowIntroduction;
   settings.referencesPageShowDate ??= starterSettings.referencesPageShowDate;
+  settings.referencesPageHeadingAlignment ??= starterSettings.referencesPageHeadingAlignment;
   settings.showRecommendations ??= starterSettings.showRecommendations;
   settings.aboutPageTitle ??= starterSettings.aboutPageTitle;
   settings.showAboutPageHeading ??= starterSettings.showAboutPageHeading;
@@ -1045,6 +1052,7 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
   settings.categorySectionHeading ??= starterSettings.categorySectionHeading;
   settings.showCategorySectionHeading ??= true;
   settings.categorySectionHeadingAlignment ??= starterSettings.categorySectionHeadingAlignment;
+  settings.categoryPageHeadingAlignment ??= starterSettings.categoryPageHeadingAlignment;
   settings.projectSectionHeading ??= starterSettings.projectSectionHeading;
   settings.showProjectSectionHeading ??= true;
   settings.projectSectionHeadingAlignment ??= starterSettings.projectSectionHeadingAlignment;
@@ -1287,6 +1295,7 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
   settings.showContactPage ??= starterSettings.showContactPage;
   settings.contactPageTitle ??= starterSettings.contactPageTitle;
   settings.contactPageText ??= starterSettings.contactPageText;
+  settings.contactPageHeadingAlignment ??= starterSettings.contactPageHeadingAlignment;
   settings.contactPageShowEmail ??= starterSettings.contactPageShowEmail;
   settings.contactPageShowPhone ??= starterSettings.contactPageShowPhone;
   settings.contactPageShowLocation ??= starterSettings.contactPageShowLocation;

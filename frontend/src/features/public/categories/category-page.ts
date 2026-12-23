@@ -173,7 +173,7 @@ export function renderCategoryPage(portfolio: Portfolio, slug: string, category:
           title: category.name,
           summary: category.summary,
           description: category.description || `A collection of ${category.name.toLowerCase()} projects.`,
-          alignment: portfolio.settings.heroAlignment,
+          alignment: portfolio.settings.categoryPageHeadingAlignment,
         })}
         ${tagList}
         ${photoGallery}
