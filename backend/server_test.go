@@ -292,8 +292,8 @@ func TestPortfolioPatchPreservesUnchangedDataAndUsesETags(t *testing.T) {
 	}
 }
 
-func TestAppearanceTemplateSettingsPatchUpdatesOnlyNamedTemplate(t *testing.T) {
-	_, server := testApp(t)
+func TestAppearanceTemplateCRUDUsesSeparateStorage(t *testing.T) {
+	app, server := testApp(t)
 	cookie, csrf := loginForTest(t, server, "mie", "mie-test-password-2026")
 
 	payload := []byte(`{"portfolio":{"settings":{},"categories":[],"projects":[],"projectTemplates":[],"appearanceTemplates":[{"id":"keep","name":"Keep name","settings":{"background":"#111111","typeScale":1}},{"id":"other","name":"Other theme","settings":{"background":"#222222"}}]}}`)
@@ -311,8 +311,16 @@ func TestAppearanceTemplateSettingsPatchUpdatesOnlyNamedTemplate(t *testing.T) {
 		t.Fatalf("initial portfolio save status = %d", response.StatusCode)
 	}
 
-	patch := []byte(`{"appearanceTemplateSettings":[{"id":"keep","index":0,"settings":{"background":"#abcdef","typeScale":1.1,"portfolioPath":"must-not-overwrite-account-path"}}]}`)
-	request, _ = http.NewRequest(http.MethodPatch, server.URL+"/api/portfolio", bytes.NewReader(patch))
+	var originalPayload string
+	if err := app.db.QueryRow("SELECT payload FROM portfolios WHERE user_id = 1").Scan(&originalPayload); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains([]byte(originalPayload), []byte(`"appearanceTemplates"`)) {
+		t.Fatal("appearance templates were stored in the portfolio payload")
+	}
+
+	update := []byte(`{"name":"Keep name","position":0,"settings":{"background":"#abcdef","typeScale":1.1,"portfolioPath":"must-not-overwrite-account-path"}}`)
+	request, _ = http.NewRequest(http.MethodPut, server.URL+"/api/appearance-templates/keep", bytes.NewReader(update))
 	request.AddCookie(cookie)
 	request.Header.Set("Content-Type", "application/json")
 	request.Header.Set("Origin", server.URL)
@@ -323,49 +331,113 @@ func TestAppearanceTemplateSettingsPatchUpdatesOnlyNamedTemplate(t *testing.T) {
 	}
 	response.Body.Close()
 	if response.StatusCode != http.StatusNoContent {
-		t.Fatalf("appearance template patch status = %d", response.StatusCode)
+		t.Fatalf("appearance template update status = %d", response.StatusCode)
 	}
 
-	response, err = http.Get(server.URL + "/api/portfolios/mie")
+	if err := app.db.QueryRow("SELECT payload FROM portfolios WHERE user_id = 1").Scan(&originalPayload); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains([]byte(originalPayload), []byte(`"appearanceTemplates"`)) {
+		t.Fatal("appearance template update wrote into the portfolio payload")
+	}
+
+	ownRequest, _ := http.NewRequest(http.MethodGet, server.URL+"/api/portfolio", nil)
+	ownRequest.AddCookie(cookie)
+	response, err = http.DefaultClient.Do(ownRequest)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer response.Body.Close()
 	var saved struct {
-		AppearanceTemplates []struct {
-			ID       string         `json:"id"`
-			Name     string         `json:"name"`
-			Settings map[string]any `json:"settings"`
-		} `json:"appearanceTemplates"`
+		Portfolio struct {
+			AppearanceTemplates []struct {
+				ID       string         `json:"id"`
+				Name     string         `json:"name"`
+				Settings map[string]any `json:"settings"`
+			} `json:"appearanceTemplates"`
+		} `json:"portfolio"`
 	}
 	if err := json.NewDecoder(response.Body).Decode(&saved); err != nil {
 		t.Fatal(err)
 	}
-	if len(saved.AppearanceTemplates) != 2 {
-		t.Fatalf("appearance template count = %d, want 2", len(saved.AppearanceTemplates))
+	response.Body.Close()
+	if len(saved.Portfolio.AppearanceTemplates) != 2 {
+		t.Fatalf("appearance template count = %d, want 2", len(saved.Portfolio.AppearanceTemplates))
 	}
-	updated := saved.AppearanceTemplates[0]
+	updated := saved.Portfolio.AppearanceTemplates[0]
 	if updated.ID != "keep" || updated.Name != "Keep name" || updated.Settings["background"] != "#abcdef" || updated.Settings["typeScale"] != 1.1 {
 		t.Fatalf("updated appearance template = %#v", updated)
 	}
-	unchanged := saved.AppearanceTemplates[1]
+	unchanged := saved.Portfolio.AppearanceTemplates[1]
 	if unchanged.ID != "other" || unchanged.Name != "Other theme" || unchanged.Settings["background"] != "#222222" {
 		t.Fatalf("unrelated appearance template was changed: %#v", unchanged)
 	}
 
-	wrongIndexPatch := []byte(`{"appearanceTemplateSettings":[{"id":"keep","index":1,"settings":{"background":"#000000"}}]}`)
-	request, _ = http.NewRequest(http.MethodPatch, server.URL+"/api/portfolio", bytes.NewReader(wrongIndexPatch))
-	request.AddCookie(cookie)
-	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set("Origin", server.URL)
-	request.Header.Set("X-CSRF-Token", csrf)
-	response, err = http.DefaultClient.Do(request)
+	public, err := http.Get(server.URL + "/api/portfolios/mie")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var publicPortfolio map[string]json.RawMessage
+	if err := json.NewDecoder(public.Body).Decode(&publicPortfolio); err != nil {
+		t.Fatal(err)
+	}
+	public.Body.Close()
+	if _, exists := publicPortfolio["appearanceTemplates"]; exists {
+		t.Fatal("public portfolio included private appearance templates")
+	}
+
+	otherCookie, otherCSRF := loginForTest(t, server, "manda", "manda-test-password-2026")
+	deleteRequest, _ := http.NewRequest(http.MethodDelete, server.URL+"/api/appearance-templates/keep", nil)
+	deleteRequest.AddCookie(otherCookie)
+	deleteRequest.Header.Set("Origin", server.URL)
+	deleteRequest.Header.Set("X-CSRF-Token", otherCSRF)
+	response, err = http.DefaultClient.Do(deleteRequest)
 	if err != nil {
 		t.Fatal(err)
 	}
 	response.Body.Close()
 	if response.StatusCode != http.StatusNotFound {
-		t.Fatalf("patch with mismatched template index status = %d, want %d", response.StatusCode, http.StatusNotFound)
+		t.Fatalf("deleting another user's appearance template status = %d, want 404", response.StatusCode)
+	}
+
+	deleteRequest, _ = http.NewRequest(http.MethodDelete, server.URL+"/api/appearance-templates/keep", nil)
+	deleteRequest.AddCookie(cookie)
+	deleteRequest.Header.Set("Origin", server.URL)
+	deleteRequest.Header.Set("X-CSRF-Token", csrf)
+	response, err = http.DefaultClient.Do(deleteRequest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("appearance template delete status = %d", response.StatusCode)
+	}
+}
+
+func TestAppearanceTemplateMigrationMovesLegacyTemplates(t *testing.T) {
+	app, _ := testApp(t)
+	legacy := `{"settings":{},"projects":[],"categories":[],"appearanceTemplates":[{"id":"legacy","name":"Legacy","settings":{"theme":"old"}}]}`
+	if _, err := app.db.Exec("INSERT INTO portfolios (user_id, payload) VALUES (1, ?)", legacy); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.db.Exec("DELETE FROM schema_migrations WHERE version = 1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := initializeDatabase(app.db); err != nil {
+		t.Fatal(err)
+	}
+	var storedName, storedSettings string
+	if err := app.db.QueryRow("SELECT name, settings FROM appearance_templates WHERE user_id = 1 AND template_id = 'legacy'").Scan(&storedName, &storedSettings); err != nil {
+		t.Fatal(err)
+	}
+	if storedName != "Legacy" || storedSettings != `{"theme":"old"}` {
+		t.Fatalf("migrated template = name %q settings %s", storedName, storedSettings)
+	}
+	var migratedPayload string
+	if err := app.db.QueryRow("SELECT payload FROM portfolios WHERE user_id = 1").Scan(&migratedPayload); err != nil {
+		t.Fatal(err)
+	}
+	if bytes.Contains([]byte(migratedPayload), []byte(`"appearanceTemplates"`)) {
+		t.Fatal("legacy appearance templates remain in the portfolio payload")
 	}
 }
 

@@ -6,12 +6,6 @@ export type PortfolioPatch = {
   projects?: Portfolio["projects"];
   categories?: Portfolio["categories"];
   projectTemplates?: Portfolio["projectTemplates"];
-  appearanceTemplates?: Portfolio["appearanceTemplates"];
-  appearanceTemplateSettings?: Array<{
-    id: string;
-    index: number;
-    settings: Partial<Settings>;
-  }>;
 };
 type SessionResponse = { authenticated: boolean; user?: Account; csrfToken?: string };
 
@@ -94,6 +88,26 @@ export async function savePortfolioPatch(patch: PortfolioPatch): Promise<void> {
   await request<void>("/api/portfolio", {
     method: "PATCH",
     body: JSON.stringify(patch),
+  });
+}
+
+export async function saveAppearanceTemplate(
+  template: Portfolio["appearanceTemplates"][number],
+  position: number,
+): Promise<void> {
+  await request<void>(`/api/appearance-templates/${encodeURIComponent(template.id)}`, {
+    method: "PUT",
+    body: JSON.stringify({
+      name: template.name,
+      position,
+      settings: template.settings,
+    }),
+  });
+}
+
+export async function deleteAppearanceTemplate(id: string): Promise<void> {
+  await request<void>(`/api/appearance-templates/${encodeURIComponent(id)}`, {
+    method: "DELETE",
   });
 }
 

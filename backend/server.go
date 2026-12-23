@@ -145,6 +145,8 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("GET /api/portfolio", a.requireAuth(a.handleGetOwnPortfolio))
 	mux.HandleFunc("PUT /api/portfolio", a.requireAuth(a.handleSaveOwnPortfolio))
 	mux.HandleFunc("PATCH /api/portfolio", a.requireAuth(a.handlePatchOwnPortfolio))
+	mux.HandleFunc("PUT /api/appearance-templates/{id}", a.requireAuth(a.handleSaveAppearanceTemplate))
+	mux.HandleFunc("DELETE /api/appearance-templates/{id}", a.requireAuth(a.handleDeleteAppearanceTemplate))
 	mux.HandleFunc("GET /api/portfolios/{username}", a.handleGetPublicPortfolio)
 	mux.HandleFunc("POST /api/profile", a.requireAuth(a.handleUpdateProfile))
 	mux.HandleFunc("/", a.handleStatic)
@@ -179,6 +181,18 @@ CREATE TABLE IF NOT EXISTS portfolios (
   payload TEXT NOT NULL,
   updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS appearance_templates (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  template_id TEXT NOT NULL,
+  position INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  settings TEXT NOT NULL,
+  PRIMARY KEY (user_id, template_id)
+);
+CREATE INDEX IF NOT EXISTS appearance_templates_position ON appearance_templates(user_id, position);
+CREATE TABLE IF NOT EXISTS schema_migrations (
+  version INTEGER PRIMARY KEY
+);
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash BLOB PRIMARY KEY,
   csrf_token TEXT NOT NULL,
@@ -188,8 +202,86 @@ CREATE TABLE IF NOT EXISTS sessions (
 );
 CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);
 `
-	_, err := db.Exec(schema)
-	return err
+	if _, err := db.Exec(schema); err != nil {
+		return err
+	}
+	return migrateAppearanceTemplates(db)
+}
+
+type storedAppearanceTemplate struct {
+	ID       string          `json:"id"`
+	Name     string          `json:"name"`
+	Settings json.RawMessage `json:"settings"`
+}
+
+func migrateAppearanceTemplates(db *sql.DB) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	var migrated int
+	err = tx.QueryRow("SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version = 1)").Scan(&migrated)
+	if err != nil {
+		return err
+	}
+	if migrated != 0 {
+		return tx.Commit()
+	}
+
+	rows, err := tx.Query("SELECT user_id, payload FROM portfolios WHERE json_type(payload, '$.appearanceTemplates') = 'array'")
+	if err != nil {
+		return fmt.Errorf("find portfolios with saved themes: %w", err)
+	}
+	type legacyPortfolio struct {
+		userID    int64
+		templates []storedAppearanceTemplate
+	}
+	var portfolios []legacyPortfolio
+	for rows.Next() {
+		var userID int64
+		var payload string
+		if err := rows.Scan(&userID, &payload); err != nil {
+			rows.Close()
+			return fmt.Errorf("read saved portfolio themes: %w", err)
+		}
+		var portfolio struct {
+			AppearanceTemplates []storedAppearanceTemplate `json:"appearanceTemplates"`
+		}
+		if err := json.Unmarshal([]byte(payload), &portfolio); err != nil {
+			rows.Close()
+			return fmt.Errorf("decode saved portfolio themes for user %d: %w", userID, err)
+		}
+		portfolios = append(portfolios, legacyPortfolio{userID: userID, templates: portfolio.AppearanceTemplates})
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return fmt.Errorf("read saved portfolio themes: %w", err)
+	}
+	if err := rows.Close(); err != nil {
+		return fmt.Errorf("close saved portfolio themes: %w", err)
+	}
+
+	for _, portfolio := range portfolios {
+		for position, template := range portfolio.templates {
+			if strings.TrimSpace(template.ID) == "" || !json.Valid(template.Settings) {
+				return fmt.Errorf("invalid saved appearance template for user %d", portfolio.userID)
+			}
+			if _, err := tx.Exec(`INSERT INTO appearance_templates (user_id, template_id, position, name, settings)
+VALUES (?, ?, ?, ?, ?) ON CONFLICT(user_id, template_id) DO NOTHING`,
+				portfolio.userID, template.ID, position, template.Name, string(template.Settings)); err != nil {
+				return fmt.Errorf("migrate appearance template %q for user %d: %w", template.ID, portfolio.userID, err)
+			}
+		}
+		if _, err := tx.Exec("UPDATE portfolios SET payload = json_remove(payload, '$.appearanceTemplates') WHERE user_id = ?", portfolio.userID); err != nil {
+			return fmt.Errorf("remove migrated appearance templates for user %d: %w", portfolio.userID, err)
+		}
+	}
+	if _, err := tx.Exec("INSERT INTO schema_migrations (version) VALUES (1)"); err != nil {
+		return fmt.Errorf("record appearance template migration: %w", err)
+	}
+	return tx.Commit()
 }
 
 // provisionAccounts creates configured users that do not exist yet.
@@ -318,7 +410,56 @@ func (a *app) handleGetOwnPortfolio(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "Could not load this portfolio.")
 		return
 	}
-	writePortfolioPayload(w, `{"portfolio":`, payload, "}")
+	templates, err := loadAppearanceTemplates(a.db, session.Account.ID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not load this portfolio's theme templates.")
+		return
+	}
+	writePortfolioWithAppearanceTemplates(w, payload, templates)
+}
+
+func loadAppearanceTemplates(db *sql.DB, userID int64) ([]storedAppearanceTemplate, error) {
+	rows, err := db.Query(`SELECT template_id, name, settings FROM appearance_templates
+WHERE user_id = ? ORDER BY position, template_id`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	templates := make([]storedAppearanceTemplate, 0)
+	for rows.Next() {
+		var template storedAppearanceTemplate
+		var settings string
+		if err := rows.Scan(&template.ID, &template.Name, &settings); err != nil {
+			return nil, err
+		}
+		template.Settings = json.RawMessage(settings)
+		templates = append(templates, template)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return templates, nil
+}
+
+func writePortfolioWithAppearanceTemplates(w http.ResponseWriter, payload string, templates []storedAppearanceTemplate) {
+	templatesJSON, err := json.Marshal(templates)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not encode this portfolio's theme templates.")
+		return
+	}
+	payload = strings.TrimSpace(payload)
+	if len(payload) < 2 || payload[0] != '{' || payload[len(payload)-1] != '}' {
+		writeError(w, http.StatusInternalServerError, "The saved portfolio data is invalid.")
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	for _, part := range []string{`{"portfolio":`, payload[:len(payload)-1], `,"appearanceTemplates":`, string(templatesJSON), "}}"} {
+		if _, err := io.WriteString(w, part); err != nil {
+			log.Printf("write portfolio response with appearance templates: %v", err)
+			return
+		}
+	}
 }
 
 // handleSaveOwnPortfolio validates and stores the signed-in accounts data.
@@ -342,6 +483,35 @@ func (a *app) handleSaveOwnPortfolio(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "The portfolio data is invalid.")
 		return
 	}
+	var templates []storedAppearanceTemplate
+	if rawTemplates := portfolio["appearanceTemplates"]; len(rawTemplates) > 0 && string(rawTemplates) != "null" {
+		if err := json.Unmarshal(rawTemplates, &templates); err != nil {
+			writeError(w, http.StatusBadRequest, "The appearance templates are invalid.")
+			return
+		}
+	}
+	templateIDs := make(map[string]struct{}, len(templates))
+	for _, template := range templates {
+		if strings.TrimSpace(template.ID) == "" || len(template.ID) > 128 || !json.Valid(template.Settings) {
+			writeError(w, http.StatusBadRequest, "An appearance template is invalid.")
+			return
+		}
+		if _, exists := templateIDs[template.ID]; exists {
+			writeError(w, http.StatusBadRequest, "Appearance template IDs must be unique.")
+			return
+		}
+		templateIDs[template.ID] = struct{}{}
+		if len(template.Name) > 60 || strings.TrimSpace(template.Name) == "" {
+			writeError(w, http.StatusBadRequest, "An appearance template name is invalid.")
+			return
+		}
+		var templateSettings map[string]json.RawMessage
+		if err := json.Unmarshal(template.Settings, &templateSettings); err != nil || templateSettings == nil {
+			writeError(w, http.StatusBadRequest, "The appearance template settings are invalid.")
+			return
+		}
+	}
+	delete(portfolio, "appearanceTemplates")
 	var settings map[string]json.RawMessage
 	if err := json.Unmarshal(portfolio["settings"], &settings); err != nil {
 		writeError(w, http.StatusBadRequest, "Portfolio settings are missing or invalid.")
@@ -360,10 +530,31 @@ func (a *app) handleSaveOwnPortfolio(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "The portfolio data could not be saved.")
 		return
 	}
-	_, err = a.db.Exec(`INSERT INTO portfolios (user_id, payload, updated_at) VALUES (?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+	tx, err := a.db.Begin()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not save this portfolio.")
+		return
+	}
+	defer tx.Rollback()
+	_, err = tx.Exec(`INSERT INTO portfolios (user_id, payload, updated_at) VALUES (?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
 ON CONFLICT(user_id) DO UPDATE SET payload = excluded.payload, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
 		session.Account.ID, string(payload))
 	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not save this portfolio.")
+		return
+	}
+	if _, err := tx.Exec("DELETE FROM appearance_templates WHERE user_id = ?", session.Account.ID); err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not save this portfolio's theme templates.")
+		return
+	}
+	for position, template := range templates {
+		if _, err := tx.Exec(`INSERT INTO appearance_templates (user_id, template_id, position, name, settings)
+VALUES (?, ?, ?, ?, ?)`, session.Account.ID, template.ID, position, template.Name, string(template.Settings)); err != nil {
+			writeError(w, http.StatusInternalServerError, "Could not save this portfolio's theme templates.")
+			return
+		}
+	}
+	if err := tx.Commit(); err != nil {
 		writeError(w, http.StatusInternalServerError, "Could not save this portfolio.")
 		return
 	}
@@ -410,12 +601,6 @@ func (a *app) handlePatchOwnPortfolio(w http.ResponseWriter, r *http.Request) {
 	}
 	paths := make([]string, 0)
 	values := make([]string, 0)
-	type appearanceTemplateUpdate struct {
-		id       string
-		index    int
-		settings string
-	}
-	templateSettings := make([]appearanceTemplateUpdate, 0)
 	for key, raw := range patch {
 		if !json.Valid(raw) {
 			writeError(w, http.StatusBadRequest, "The portfolio update contains invalid JSON.")
@@ -436,80 +621,27 @@ func (a *app) handlePatchOwnPortfolio(w http.ResponseWriter, r *http.Request) {
 				paths = append(paths, `$."settings"."`+setting+`"`)
 				values = append(values, string(value))
 			}
-		case "projects", "categories", "projectTemplates", "appearanceTemplates":
+		case "projects", "categories", "projectTemplates":
 			paths = append(paths, `$."`+key+`"`)
 			values = append(values, string(raw))
-		case "appearanceTemplateSettings":
-			var updates []struct {
-				ID       string          `json:"id"`
-				Index    int             `json:"index"`
-				Settings json.RawMessage `json:"settings"`
-			}
-			if err := json.Unmarshal(raw, &updates); err != nil || len(updates) == 0 {
-				writeError(w, http.StatusBadRequest, "The appearance template update is invalid.")
-				return
-			}
-			for _, update := range updates {
-				if strings.TrimSpace(update.ID) == "" || update.Index < 0 || update.Index > 10000 {
-					writeError(w, http.StatusBadRequest, "The appearance template update contains an invalid template ID.")
-					return
-				}
-				var settings map[string]json.RawMessage
-				if err := json.Unmarshal(update.Settings, &settings); err != nil || len(settings) == 0 {
-					writeError(w, http.StatusBadRequest, "The appearance template settings are invalid.")
-					return
-				}
-				safeSettings := make(map[string]json.RawMessage, len(settings))
-				for setting := range settings {
-					if !settingKeyPattern.MatchString(setting) {
-						writeError(w, http.StatusBadRequest, "The appearance template settings contain an invalid field.")
-						return
-					}
-					if setting != "portfolioPath" {
-						safeSettings[setting] = settings[setting]
-					}
-				}
-				if len(safeSettings) == 0 {
-					writeError(w, http.StatusBadRequest, "The appearance template settings are invalid.")
-					return
-				}
-				safeSettingsJSON, err := json.Marshal(safeSettings)
-				if err != nil {
-					writeError(w, http.StatusBadRequest, "The appearance template settings are invalid.")
-					return
-				}
-				templateSettings = append(templateSettings, appearanceTemplateUpdate{
-					id:       update.ID,
-					index:    update.Index,
-					settings: string(safeSettingsJSON),
-				})
-			}
 		default:
 			writeError(w, http.StatusBadRequest, "The portfolio update contains an unsupported field.")
 			return
 		}
 	}
-	if len(paths) == 0 && len(templateSettings) == 0 {
+	if len(paths) == 0 {
 		writeError(w, http.StatusBadRequest, "The portfolio update is empty.")
 		return
 	}
 
 	query := "UPDATE portfolios SET payload = json_set(payload"
-	args := make([]any, 0, len(paths)*2+len(templateSettings)*4+1)
+	args := make([]any, 0, len(paths)*2+1)
 	for index, path := range paths {
 		query += ", ?, json(?)"
 		args = append(args, path, values[index])
 	}
-	for _, update := range templateSettings {
-		query += ", ?, json(?)"
-		args = append(args, fmt.Sprintf("$.appearanceTemplates[%d].settings", update.index), update.settings)
-	}
 	query += "), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE user_id = ?"
 	args = append(args, session.Account.ID)
-	for _, update := range templateSettings {
-		query += " AND json_extract(payload, ?) = ?"
-		args = append(args, fmt.Sprintf("$.appearanceTemplates[%d].id", update.index), update.id)
-	}
 	result, err := a.db.Exec(query, args...)
 	if err != nil {
 		log.Printf("patch portfolio update: %v", err)
@@ -522,11 +654,123 @@ func (a *app) handlePatchOwnPortfolio(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if changed == 0 {
-		if len(templateSettings) > 0 {
-			writeError(w, http.StatusNotFound, "The appearance template could not be found.")
+		writeError(w, http.StatusNotFound, "The portfolio has not been created yet.")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *app) handleSaveAppearanceTemplate(w http.ResponseWriter, r *http.Request) {
+	session := sessionFromContext(r)
+	if !a.validateCSRF(w, r, session) {
+		return
+	}
+	id := strings.TrimSpace(r.PathValue("id"))
+	if id == "" || len(id) > 128 {
+		writeError(w, http.StatusBadRequest, "The appearance template ID is invalid.")
+		return
+	}
+	var input struct {
+		Name     string          `json:"name"`
+		Position int             `json:"position"`
+		Settings json.RawMessage `json:"settings"`
+	}
+	if !decodeJSONWithLimit(w, r, &input, maxPortfolioRequestBytes) {
+		return
+	}
+	input.Name = strings.TrimSpace(input.Name)
+	if input.Name == "" || len(input.Name) > 60 || input.Position < 0 || input.Position > 10000 {
+		writeError(w, http.StatusBadRequest, "The appearance template name or position is invalid.")
+		return
+	}
+	var settings map[string]json.RawMessage
+	if err := json.Unmarshal(input.Settings, &settings); err != nil || settings == nil {
+		writeError(w, http.StatusBadRequest, "The appearance template settings are invalid.")
+		return
+	}
+	delete(settings, "portfolioPath")
+	for key := range settings {
+		if !settingKeyPattern.MatchString(key) {
+			writeError(w, http.StatusBadRequest, "The appearance template settings contain an invalid field.")
 			return
 		}
-		writeError(w, http.StatusNotFound, "The portfolio has not been created yet.")
+	}
+	settingsJSON, err := json.Marshal(settings)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "The appearance template settings are invalid.")
+		return
+	}
+	tx, err := a.db.Begin()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not save this theme template.")
+		return
+	}
+	defer tx.Rollback()
+
+	var existingPosition int
+	err = tx.QueryRow("SELECT position FROM appearance_templates WHERE user_id = ? AND template_id = ?", session.Account.ID, id).Scan(&existingPosition)
+	if errors.Is(err, sql.ErrNoRows) {
+		if _, err := tx.Exec("UPDATE appearance_templates SET position = position + 1 WHERE user_id = ? AND position >= ?", session.Account.ID, input.Position); err != nil {
+			writeError(w, http.StatusInternalServerError, "Could not save this theme template.")
+			return
+		}
+	} else if err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not save this theme template.")
+		return
+	} else if existingPosition != input.Position {
+		if _, err := tx.Exec("UPDATE appearance_templates SET position = position + 1 WHERE user_id = ? AND position >= ? AND template_id <> ?", session.Account.ID, input.Position, id); err != nil {
+			writeError(w, http.StatusInternalServerError, "Could not save this theme template.")
+			return
+		}
+	}
+	if _, err := tx.Exec(`INSERT INTO appearance_templates (user_id, template_id, position, name, settings)
+VALUES (?, ?, ?, ?, ?)
+ON CONFLICT(user_id, template_id) DO UPDATE SET position = excluded.position, name = excluded.name, settings = excluded.settings`,
+		session.Account.ID, id, input.Position, input.Name, string(settingsJSON)); err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not save this theme template.")
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not save this theme template.")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (a *app) handleDeleteAppearanceTemplate(w http.ResponseWriter, r *http.Request) {
+	session := sessionFromContext(r)
+	if !a.validateCSRF(w, r, session) {
+		return
+	}
+	id := strings.TrimSpace(r.PathValue("id"))
+	if id == "" || len(id) > 128 {
+		writeError(w, http.StatusBadRequest, "The appearance template ID is invalid.")
+		return
+	}
+	tx, err := a.db.Begin()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not delete this theme template.")
+		return
+	}
+	defer tx.Rollback()
+	var position int
+	if err := tx.QueryRow("SELECT position FROM appearance_templates WHERE user_id = ? AND template_id = ?", session.Account.ID, id).Scan(&position); errors.Is(err, sql.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "The appearance template could not be found.")
+		return
+	} else if err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not delete this theme template.")
+		return
+	}
+	if _, err := tx.Exec("DELETE FROM appearance_templates WHERE user_id = ? AND template_id = ?", session.Account.ID, id); err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not delete this theme template.")
+		return
+	}
+	if _, err := tx.Exec("UPDATE appearance_templates SET position = position - 1 WHERE user_id = ? AND position > ?", session.Account.ID, position); err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not update theme template order.")
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not delete this theme template.")
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)

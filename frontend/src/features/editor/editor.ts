@@ -1,7 +1,16 @@
 import { newId, normalizePortfolio, type Portfolio, type ProofBlock, type Settings } from "../../domain/portfolio";
 import { escapeHtml } from "../../shared/html";
 import { compressImageFile } from "../../shared/media";
-import { ApiError, logout, savePortfolioPatch, updateAccount, type Account, type PortfolioPatch } from "../../shared/api";
+import {
+  ApiError,
+  deleteAppearanceTemplate,
+  logout,
+  saveAppearanceTemplate,
+  savePortfolioPatch,
+  updateAccount,
+  type Account,
+  type PortfolioPatch,
+} from "../../shared/api";
 import {
   addProofBlock,
   bindProofBlockRemoval,
@@ -62,17 +71,7 @@ function mergePortfolioPatches(current: PortfolioPatch | null, next: PortfolioPa
     projects: next.projects ?? current?.projects,
     categories: next.categories ?? current?.categories,
     projectTemplates: next.projectTemplates ?? current?.projectTemplates,
-    appearanceTemplates: next.appearanceTemplates ?? current?.appearanceTemplates,
   };
-  const appearanceTemplateSettings = new Map(
-    (current?.appearanceTemplateSettings ?? []).map((update) => [update.id, update]),
-  );
-  for (const update of next.appearanceTemplateSettings ?? []) {
-    appearanceTemplateSettings.set(update.id, update);
-  }
-  if (appearanceTemplateSettings.size > 0) {
-    merged.appearanceTemplateSettings = [...appearanceTemplateSettings.values()];
-  }
   return merged;
 }
 
@@ -87,9 +86,7 @@ function hasPortfolioPatch(patch: PortfolioPatch): boolean {
     (patch.settings && Object.keys(patch.settings).length)
     || patch.projects
     || patch.categories
-    || patch.projectTemplates
-    || patch.appearanceTemplates
-    || (patch.appearanceTemplateSettings && patch.appearanceTemplateSettings.length > 0),
+    || patch.projectTemplates,
   );
 }
 
@@ -136,7 +133,6 @@ export function startEditor(
   let previewFullWidth = false;
   let query = "";
   let saveState: "saved" | "saving" | "error" = "saved";
-  let saveQueue = Promise.resolve();
   let savePending: PortfolioPatch | null = null;
   let saveWorkerActive = false;
   let saveVersion = 0;
@@ -281,7 +277,7 @@ export function startEditor(
   function startPendingSaves(): void {
     if (saveWorkerActive || !savePending) return;
     saveWorkerActive = true;
-    saveQueue = (async () => {
+    void (async () => {
       while (savePending) {
         const patch = savePending;
         savePending = null;
@@ -320,7 +316,6 @@ export function startEditor(
       categories: portfolio.categories,
       projects: portfolio.projects,
       projectTemplates: portfolio.projectTemplates,
-      appearanceTemplates: portfolio.appearanceTemplates,
     };
     if (!hasPortfolioPatch(nextPatch)) {
       saveState = "saved";
@@ -607,42 +602,44 @@ export function startEditor(
       if (!form) return;
       const name = window.prompt("Name this theme");
       if (!name?.trim()) return;
-      if (!await saveSettingsBeforeTemplateAction(form)) return;
-      const settings = portfolio.settings;
-      portfolio.appearanceTemplates.push({
+      if (await saveSettingsFormValues(form) === null) return;
+      const template = {
         id: newId(),
         name: name.trim().slice(0, 60),
-        settings: appearanceSettingsSnapshot(settings),
-      });
-      await persistAndWait({ appearanceTemplates: portfolio.appearanceTemplates });
+        settings: appearanceSettingsSnapshot(portfolio.settings),
+      };
+      await saveAppearanceTemplate(template, portfolio.appearanceTemplates.length);
+      portfolio.appearanceTemplates.push(template);
+      renderActiveContent();
     } else if (action === "duplicate-appearance-template") {
       const source = portfolio.appearanceTemplates.find((item) => item.id === button.dataset.id);
       const form = app.querySelector<HTMLFormElement>('[data-form="settings"]');
       if (!source || !form) return;
       const name = window.prompt("Name the duplicated theme", `${source.name} copy`);
       if (!name?.trim()) return;
-      if (!await saveSettingsBeforeTemplateAction(form)) return;
-      portfolio.appearanceTemplates.push({
+      if (await saveSettingsFormValues(form) === null) return;
+      const template = {
         id: newId(),
         name: name.trim().slice(0, 60),
         settings: appearanceSettingsSnapshot(source.settings),
-      });
-      await persistAndWait({ appearanceTemplates: portfolio.appearanceTemplates });
+      };
+      await saveAppearanceTemplate(template, portfolio.appearanceTemplates.length);
+      portfolio.appearanceTemplates.push(template);
+      renderActiveContent();
     } else if (action === "overwrite-appearance-template") {
       const template = portfolio.appearanceTemplates.find((item) => item.id === button.dataset.id);
       const form = app.querySelector<HTMLFormElement>('[data-form="settings"]');
       if (!template || !form || !window.confirm(`Overwrite "${template.name}" with the current settings?`)) return;
-      if (!await saveSettingsBeforeTemplateAction(form)) return;
+      if (await saveSettingsFormValues(form) === null) return;
       const templateIndex = portfolio.appearanceTemplates.findIndex((item) => item.id === template.id);
       if (templateIndex < 0) return;
-      template.settings = appearanceSettingsSnapshot(portfolio.settings);
-      await persistAndWait({
-        appearanceTemplateSettings: [{
-          id: template.id,
-          index: templateIndex,
-          settings: template.settings,
-        }],
-      });
+      const updatedTemplate = {
+        ...template,
+        settings: appearanceSettingsSnapshot(portfolio.settings),
+      };
+      await saveAppearanceTemplate(updatedTemplate, templateIndex);
+      portfolio.appearanceTemplates[templateIndex] = updatedTemplate;
+      renderActiveContent();
     } else if (action === "apply-appearance-template") {
       const template = portfolio.appearanceTemplates.find((item) => item.id === button.dataset.id);
       const form = app.querySelector<HTMLFormElement>('[data-form="settings"]');
@@ -652,8 +649,9 @@ export function startEditor(
     } else if (action === "delete-appearance-template") {
       const template = portfolio.appearanceTemplates.find((item) => item.id === button.dataset.id);
       if (!template || !window.confirm(`Delete the "${template.name}" theme?`)) return;
+      await deleteAppearanceTemplate(template.id);
       portfolio.appearanceTemplates = portfolio.appearanceTemplates.filter((item) => item.id !== template.id);
-      persist(false, { appearanceTemplates: portfolio.appearanceTemplates });
+      renderActiveContent();
     } else if (action === "logout") {
       void logout()
         .then(() => window.location.assign("/login"))
@@ -957,22 +955,6 @@ export function startEditor(
     portfolio.settings = settings;
     updateEditorHeader();
     return changedSettings(previousSettings, settings);
-  }
-
-  async function persistAndWait(patch?: PortfolioPatch): Promise<boolean> {
-    persist(false, patch);
-    await saveQueue;
-    return saveState === "saved";
-  }
-
-  async function saveSettingsBeforeTemplateAction(form: HTMLFormElement): Promise<boolean> {
-    const settingsPatch = await saveSettingsFormValues(form);
-    if (settingsPatch === null) return false;
-    if (!await persistAndWait({ settings: settingsPatch })) {
-      notify("Save the current settings before changing a theme template.");
-      return false;
-    }
-    return true;
   }
 
   // save the form that was submitted in the editor.
