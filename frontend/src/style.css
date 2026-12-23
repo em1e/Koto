@@ -827,18 +827,16 @@ select:focus-visible {
   border-bottom: 1px solid var(--line);
 }
 
-.public-page-heading {
-  display: grid;
-  gap: 18px;
-  margin: 26px 0 30px;
-  padding: clamp(20px, 3.5vw, 38px);
-  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--surface) var(--section-container-opacity, 88%), transparent);
+.public-subpage-hero {
+  min-height: 410px;
+  padding: var(--hero-space-above, 68px) 0 var(--hero-space-below, 75px);
 }
 
 .public-page-back {
-  justify-self: start;
+  align-self: flex-start;
+  display: block;
+  width: max-content;
+  margin: 0 0 20px;
   color: var(--muted);
   font-size: 10px;
   text-decoration: none;
@@ -848,52 +846,36 @@ select:focus-visible {
   color: var(--accent);
 }
 
-.public-page-heading-content {
+.public-subpage-hero.page-heading-align-left {
+  align-items: flex-start;
+}
+
+.public-subpage-hero.page-heading-align-center {
+  align-items: center;
+}
+
+.public-subpage-hero.page-heading-align-right {
+  align-items: flex-end;
+}
+
+.public-subpage-hero .hero-copy {
   width: 100%;
 }
 
-.page-heading-align-left .public-page-heading-content {
-  text-align: left;
-}
-
-.page-heading-align-center .public-page-heading-content {
-  text-align: center;
-}
-
-.page-heading-align-right .public-page-heading-content {
-  text-align: right;
-}
-
-.public-page-heading h1 {
-  margin: 0 0 12px;
+.public-subpage-hero h1 {
   font-family: var(--serif);
-  font-size: clamp(42px, 7vw, 78px);
-  font-weight: 500;
-  letter-spacing: -.045em;
-  line-height: 1.08;
+  font-size: calc(clamp(54px, 8vw, 92px) * var(--type-scale, 1));
 }
 
-.public-page-heading p {
-  max-width: 760px;
-  margin: 0 auto;
-  color: var(--muted);
-  font-size: 12px;
-  line-height: 1.75;
+.public-subpage-hero .hero-copy > p {
   white-space: pre-line;
 }
 
-.page-heading-align-left .public-page-heading p {
-  margin-left: 0;
-}
-
-.page-heading-align-right .public-page-heading p {
-  margin-right: 0;
-}
-
-.public-page-heading .public-page-summary {
-  margin-bottom: 7px;
+.public-subpage-hero .public-page-summary {
+  margin: 0 0 10px;
   color: var(--ink);
   font-weight: 600;
+  font-size: 11px;
 }
 
 .category-photo-gallery {
@@ -981,15 +963,14 @@ select:focus-visible {
     text-align: center;
   }
 
-  .public-page-heading {
-    gap: 14px;
-    margin: 18px 0 24px;
-    padding: 18px;
+  .public-subpage-hero {
+    min-height: 340px;
+    padding: 55px 0;
   }
 
-  .public-page-heading h1 {
-    font-size: clamp(38px, 11vw, 58px);
-    letter-spacing: -.035em;
+  .public-subpage-hero h1 {
+    font-size: calc(clamp(46px, 13vw, 64px) * var(--type-scale, 1));
+    letter-spacing: -2.5px;
   }
 
   .category-photo-gallery-masonry .category-photo-gallery-items {
@@ -1323,6 +1304,18 @@ select:focus-visible {
 }
 
 .about-page-heading-align-right .public-hero .hero-copy {
+  text-align: right;
+}
+
+.public-subpage-hero.page-heading-align-left .hero-copy {
+  text-align: left;
+}
+
+.public-subpage-hero.page-heading-align-center .hero-copy {
+  text-align: center;
+}
+
+.public-subpage-hero.page-heading-align-right .hero-copy {
   text-align: right;
 }
 

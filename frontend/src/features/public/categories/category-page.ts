@@ -166,6 +166,7 @@ export function renderCategoryPage(portfolio: Portfolio, slug: string, category:
     <div class="public-site ${portfolio.settings.flexibleLayout ? "flexible-layout" : ""} section-background-${portfolio.settings.sectionBackgroundMode} ${cardHoverEffectClass(portfolio.settings.cardHoverEffect)} ${navigationVariantClass(portfolio.settings.nav)} ${navigationLayoutClasses(portfolio.settings.nav)} ${publicStyles.publicSiteClasses}" style="--content-width:${portfolio.settings.contentWidth}px">
       ${renderPublicNav(portfolio, slug)}
       <main class="${publicStyles.publicMainClasses}">
+        ${banner}
         ${renderPublicPageHeader({
           backHref,
           backText: parentCategory ? "Back to category" : "Back to portfolio",
@@ -174,7 +175,6 @@ export function renderCategoryPage(portfolio: Portfolio, slug: string, category:
           description: category.description || `A collection of ${category.name.toLowerCase()} projects.`,
           alignment: portfolio.settings.heroAlignment,
         })}
-        ${banner}
         ${tagList}
         ${photoGallery}
         ${media}
