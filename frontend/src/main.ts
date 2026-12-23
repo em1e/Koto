@@ -89,22 +89,21 @@ function renderMarketingHome(data: PublicHomeData | null): void {
   const portfolioCards = (data?.gallery ?? []).map((portfolio) => `
     <a class="marketing-portfolio-card" href="/${encodeURIComponent(portfolio.username)}" aria-label="View ${escapeHtml(portfolio.title)}'s portfolio">
       <span class="marketing-portfolio-image ${portfolio.image ? "" : "is-placeholder"}" ${portfolio.image ? `style="background-image:url('${escapeHtml(portfolio.image)}')"` : ""}></span>
-      <span class="marketing-portfolio-copy"><b>${escapeHtml(portfolio.title)}</b><span>${escapeHtml(portfolio.description || `${portfolio.projectCount} projects`)}</span><small>${portfolio.projectCount} ${portfolio.projectCount === 1 ? "project" : "projects"} · View portfolio ↗</small></span>
+      <span class="marketing-portfolio-copy"><b>${escapeHtml(portfolio.title)}</b><span>${escapeHtml(portfolio.description || `${portfolio.projectCount} projects`)}</span><small>${portfolio.projectCount} ${portfolio.projectCount === 1 ? "project" : "projects"} · View portfolio </small></span>
     </a>
   `).join("");
   app.innerHTML = `
     <main class="koto-home [min-height:100dvh] [background:#f5f4f1] [color:#302c28]">
       <header class="[display:flex] [justify-content:space-between] [align-items:center] [padding:22px_clamp(20px,_6vw,_88px)]">
         <a class="${commonStyles.wordmarkClasses}" href="/" aria-label="Koto home">koto</a>
-        <nav class="marketing-nav"><a href="#showcase">Explore portfolios</a><a href="/privacy_policy">Privacy</a><a class="${buttonStyles.quietButtonClasses}" href="/login">Portfolio editor</a></nav>
+        <nav class="marketing-nav"><a href="#showcase">Explore portfolios</a><a class="${buttonStyles.quietButtonClasses}" href="/login">Sign Up</a></nav>
       </header>
       <section class="[max-width:1120px] [margin:0_auto] [padding:clamp(72px,_12vw,_150px)_24px_92px]">
-        <p class="[margin:0_0_18px] [color:#746c62] [font-size:12px] [letter-spacing:.14em] [text-transform:uppercase]">A flexible home for your work</p>
         <h1 class="[max-width:850px] [margin:0] [font-family:var(--serif)] [font-size:clamp(48px,_9vw,_100px)] [font-weight:400] [line-height:.98]">Make your work feel at home.</h1>
-        <p class="[max-width:650px] [margin:25px_0_0] [color:#746c62] [font-size:16px] [line-height:1.75]">Koto is a portfolio builder for bringing projects, experience, skills, and the story behind them together. Choose your colors and layouts, shape each page, and share one clear link—without building a site from scratch.</p>
+        <p class="[max-width:650px] [margin:25px_0_0] [color:#746c62] [font-size:16px] [line-height:1.75]">Koto is a portfolio builder for making a personal website easy and customizable. Choose your colors and layouts, shape each page to feel your own.</p>
         <div class="[display:flex] [flex-wrap:wrap] [align-items:center] [gap:12px] [margin-top:30px]">
-          <a class="${buttonStyles.primaryButtonClasses}" href="/login">Create your portfolio <span>→</span></a>
-          <span class="[padding:8px_12px] [border:1px_solid_#ded9d2] [border-radius:999px] [color:#746c62] [font-size:10px]">Open beta · Still growing</span>
+          <a class="${buttonStyles.primaryButtonClasses}" href="/login">Create your portfolio</a>
+          <span class="[padding:8px_12px] [border:1px_solid_#ded9d2] [border-radius:999px] [color:#746c62] [font-size:10px]">Closed beta</span>
         </div>
       </section>
       <section class="marketing-statistics" aria-label="Koto portfolio statistics">
@@ -113,19 +112,18 @@ function renderMarketingHome(data: PublicHomeData | null): void {
         <article><strong>${data?.categories ?? "—"}</strong><span>creative collections</span></article>
       </section>
       <section id="showcase" class="marketing-showcase">
-        <div class="marketing-section-heading"><div><p>Made with Koto</p><h2>A quick look around</h2><span>These publicly shared portfolios show some of the different ways Koto can be used.</span></div><a href="/login">Make one of your own ↗</a></div>
+        <div class="marketing-section-heading"><div><h2>Made with Koto</h2><span>These publicly shared portfolios show some of the different ways Koto can be used.</span></div></div>
         ${portfolioCards ? `<div class="marketing-gallery" aria-label="Portfolio gallery">${portfolioCards}</div>` : `<div class="marketing-gallery-empty">${data ? "The first public portfolio showcase is on its way." : "Portfolio examples are temporarily unavailable. Please try again shortly."}</div>`}
       </section>
       <section class="marketing-how">
-        <div><p class="marketing-kicker">A little structure, lots of room</p><h2>Your work deserves more than a list of links.</h2><p>Build a portfolio that brings your projects and experience into context—then adjust the way it looks as your work evolves.</p><a class="${buttonStyles.primaryButtonClasses}" href="/login">Explore the editor <span>→</span></a></div>
+        <div><h2>Your work deserves more than a list of links.</h2><p>Build a portfolio that feels "kotoisalta", a place that feels like home, where yours projects and experiences grow and shape with you.</p><a class="${buttonStyles.primaryButtonClasses}" href="/login">Explore the editor</a></div>
         <div class="marketing-feature-list">
-          <article><b>01 · Curate</b><h3>Show the work that matters</h3><p>Build project stories, organize them into categories, and highlight selected work.</p></article>
-          <article><b>02 · Shape</b><h3>Make the pages yours</h3><p>Adjust colors, navigation, layouts, typography, and the sections you want to show.</p></article>
-          <article><b>03 · Share</b><h3>Keep it all in one place</h3><p>Present projects, skills, education, experience, and recommendations on your own portfolio.</p></article>
+          <article><b>Create</b><h3>Show the work that matters</h3><p>Build project stories, organize them into categories, and highlight selected work.</p></article>
+          <article><b>Shape</b><h3>Make the pages yours</h3><p>Adjust colors, navigation, layouts, typography, and the sections you want to show.</p></article>
+          <article><b>Share</b><h3>Keep it all in one place</h3><p>Present projects, skills, education, experience, and recommendations on your own portfolio.</p></article>
         </div>
       </section>
-      <section class="marketing-privacy-notice"><b>Privacy matters.</b> Reference writers use Google sign-in to share a public profile name and photo with a recommendation. Koto does not request Google email data. Learn more in our <a href="/privacy_policy">Privacy Policy</a> and <a href="/terms_of_service">Terms of Service</a>.</section>
-      <footer class="marketing-footer"><a class="${commonStyles.wordmarkClasses}" href="/">koto</a><span>Koto is in beta. Features and availability may change as it develops.</span><nav><a href="/privacy_policy">Privacy Policy</a><a href="/terms_of_service">Terms of Service</a><a href="/login">Portfolio editor</a></nav></footer>
+      <footer class="marketing-footer"><a class="${commonStyles.wordmarkClasses}" href="/">koto</a><span>Koto is still in closed beta. Features, availability, and look can change as it develops.</span><nav><a href="/privacy_policy">Privacy Policy</a><a href="/terms_of_service">Terms of Service</a><a href="/login">Portfolio editor</a></nav></footer>
     </main>
   `;
 }
@@ -162,7 +160,7 @@ function renderLegalPage(page: "privacy_policy" | "terms_of_service"): void {
           <h2>Changes and contact</h2><p>We may update these terms as the service develops. Continued use after an update means you accept the revised terms. Questions can be sent to <a href="mailto:hello@yourkoto.com">hello@yourkoto.com</a>. See the <a href="/privacy_policy">Privacy Policy</a> for information about personal and Google user data.</p>
         `}
       </article>
-      <footer class="legal-footer"><a href="/privacy_policy">Privacy Policy</a><a href="/terms_of_service">Terms of Service</a><a href="/">Koto home</a></footer>
+      <footer class="legal-footer"><a href="/privacy_policy">Privacy Policy</a><a href="/terms_of_service">Terms of Service</a></footer>
     </main>
   `;
 }
