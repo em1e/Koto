@@ -35,7 +35,9 @@ export function renderCategoryPage(portfolio: Portfolio, slug: string, category:
   const featured = related.filter((project) => selected.has(project.id));
   const gallery = related.filter((project) => !selected.has(project.id));
   const relatedCertifications = renderCertificationsSection(portfolio, relatedCategoryIds);
-  const categoryReferences = (portfolio.references ?? []).filter((reference) => reference.categoryIds.includes(category.id));
+  const categoryReferences = portfolio.settings.showRecommendations
+    ? (portfolio.references ?? []).filter((reference) => reference.categoryIds.includes(category.id))
+    : [];
   const references = categoryReferences.length
     ? `<section class="portfolio-references ${publicStyles.experiencePublicClasses}" aria-label="Recommendations">
         <div class="${publicStyles.publicSectionHeadingClasses}"><div><h2>Recommendations</h2></div></div>

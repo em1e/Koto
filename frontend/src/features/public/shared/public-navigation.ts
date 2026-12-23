@@ -48,7 +48,9 @@ export function renderPublicNav(portfolio: Portfolio, slug: string): string {
   const contactPageLink = settings.showContactPage
     ? `<a href="/${encodeURIComponent(slug)}/contact">Contact</a>`
     : "";
-  const referencesLink = `<a href="/${encodeURIComponent(slug)}/references">Recommendations</a>`;
+  const referencesLink = settings.showRecommendations
+    ? `<a href="/${encodeURIComponent(slug)}/references">Recommendations</a>`
+    : "";
   const contactHref = settings.contactEmail
     ? `mailto:${escapeHtml(settings.contactEmail)}`
     : settings.contactPhone

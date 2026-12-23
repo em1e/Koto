@@ -4,6 +4,7 @@ import { parsePublicRoute, renderPublicView, bindPublicContact, bindPublicProjec
 import { startEditor } from "./features/editor/editor";
 import {
   ApiError,
+  getPublicHomeData,
   getMyReference,
   getOwnPortfolio,
   getPortfolioReferences,
@@ -14,8 +15,10 @@ import {
   login,
   savePortfolio,
   type Account,
+  type PublicHomeData,
 } from "./shared/api";
 import { bindReferencesPage, renderReferencesPage } from "./features/public/references-page";
+import { applyPublicTheme } from "./features/public/public-view";
 import { escapeHtml } from "./shared/html";
 import * as authStyles from "./shared/styles/auth";
 import * as buttonStyles from "./shared/styles/buttons";
@@ -82,30 +85,84 @@ function showBackendError(error: unknown): void {
     : "The backend could not be reached. Start the Koto server and try again.");
 }
 
-function renderMarketingHome(): void {
+function renderMarketingHome(data: PublicHomeData | null): void {
+  const portfolioCards = (data?.gallery ?? []).map((portfolio) => `
+    <a class="marketing-portfolio-card" href="/${encodeURIComponent(portfolio.username)}" aria-label="View ${escapeHtml(portfolio.title)}'s portfolio">
+      <span class="marketing-portfolio-image ${portfolio.image ? "" : "is-placeholder"}" ${portfolio.image ? `style="background-image:url('${escapeHtml(portfolio.image)}')"` : ""}></span>
+      <span class="marketing-portfolio-copy"><b>${escapeHtml(portfolio.title)}</b><span>${escapeHtml(portfolio.description || `${portfolio.projectCount} projects`)}</span><small>${portfolio.projectCount} ${portfolio.projectCount === 1 ? "project" : "projects"} · View portfolio ↗</small></span>
+    </a>
+  `).join("");
   app.innerHTML = `
     <main class="koto-home [min-height:100dvh] [background:#f5f4f1] [color:#302c28]">
       <header class="[display:flex] [justify-content:space-between] [align-items:center] [padding:22px_clamp(20px,_6vw,_88px)]">
         <a class="${commonStyles.wordmarkClasses}" href="/" aria-label="Koto home">koto</a>
-        <a class="${buttonStyles.quietButtonClasses}" href="/login">Portfolio editor</a>
+        <nav class="marketing-nav"><a href="#showcase">Explore portfolios</a><a href="/privacy_policy">Privacy</a><a class="${buttonStyles.quietButtonClasses}" href="/login">Portfolio editor</a></nav>
       </header>
       <section class="[max-width:1120px] [margin:0_auto] [padding:clamp(72px,_12vw,_150px)_24px_92px]">
-        <p class="[margin:0_0_18px] [color:#746c62] [font-size:12px] [letter-spacing:.14em] [text-transform:uppercase]">A portfolio home that feels like yours</p>
-        <h1 class="[max-width:850px] [margin:0] [font-family:var(--serif)] [font-size:clamp(48px,_9vw,_100px)] [font-weight:400] [line-height:.98]">Build a portfolio around your work.</h1>
-        <p class="[max-width:620px] [margin:25px_0_0] [color:#746c62] [font-size:16px] [line-height:1.75]">Koto helps you bring projects, experience, skills, and the story behind them together in one personal portfolio. Shape the layout, colors, and details without needing to build a site from scratch.</p>
+        <p class="[margin:0_0_18px] [color:#746c62] [font-size:12px] [letter-spacing:.14em] [text-transform:uppercase]">A flexible home for your work</p>
+        <h1 class="[max-width:850px] [margin:0] [font-family:var(--serif)] [font-size:clamp(48px,_9vw,_100px)] [font-weight:400] [line-height:.98]">Make your work feel at home.</h1>
+        <p class="[max-width:650px] [margin:25px_0_0] [color:#746c62] [font-size:16px] [line-height:1.75]">Koto is a portfolio builder for bringing projects, experience, skills, and the story behind them together. Choose your colors and layouts, shape each page, and share one clear link—without building a site from scratch.</p>
         <div class="[display:flex] [flex-wrap:wrap] [align-items:center] [gap:12px] [margin-top:30px]">
-          <a class="${buttonStyles.primaryButtonClasses}" href="/login">Open your editor <span>→</span></a>
-          <span class="[color:#746c62] [font-size:11px]">Currently in beta</span>
+          <a class="${buttonStyles.primaryButtonClasses}" href="/login">Create your portfolio <span>→</span></a>
+          <span class="[padding:8px_12px] [border:1px_solid_#ded9d2] [border-radius:999px] [color:#746c62] [font-size:10px]">Open beta · Still growing</span>
         </div>
       </section>
-      <section class="[max-width:1120px] [margin:0_auto] [padding:0_24px_100px]">
-        <div class="[display:grid] [grid-template-columns:repeat(3,_minmax(0,_1fr))] [gap:14px] max-[700px]:[grid-template-columns:1fr]">
-          <article class="[padding:24px] [border:1px_solid_#ded9d2] [border-radius:10px] [background:#ffffff80]"><h2 class="[margin:0] [font-family:var(--serif)] [font-size:21px] [font-weight:400]">Make it yours</h2><p class="[margin:10px_0_0] [color:#746c62] [font-size:12px] [line-height:1.7]">Explore themes, layouts, and controls for arranging the parts of your portfolio.</p></article>
-          <article class="[padding:24px] [border:1px_solid_#ded9d2] [border-radius:10px] [background:#ffffff80]"><h2 class="[margin:0] [font-family:var(--serif)] [font-size:21px] [font-weight:400]">Tell the full story</h2><p class="[margin:10px_0_0] [color:#746c62] [font-size:12px] [line-height:1.7]">Bring project galleries, case studies, categories, experience, education, and skills together.</p></article>
-          <article class="[padding:24px] [border:1px_solid_#ded9d2] [border-radius:10px] [background:#ffffff80]"><h2 class="[margin:0] [font-family:var(--serif)] [font-size:21px] [font-weight:400]">Share one clear link</h2><p class="[margin:10px_0_0] [color:#746c62] [font-size:12px] [line-height:1.7]">Publish your portfolio and give people a simple way to explore your work.</p></article>
+      <section class="marketing-statistics" aria-label="Koto portfolio statistics">
+        <article><strong>${data?.portfolios ?? "—"}</strong><span>published portfolios</span></article>
+        <article><strong>${data?.projects ?? "—"}</strong><span>projects shared</span></article>
+        <article><strong>${data?.categories ?? "—"}</strong><span>creative collections</span></article>
+      </section>
+      <section id="showcase" class="marketing-showcase">
+        <div class="marketing-section-heading"><div><p>Made with Koto</p><h2>A quick look around</h2><span>These publicly shared portfolios show some of the different ways Koto can be used.</span></div><a href="/login">Make one of your own ↗</a></div>
+        ${portfolioCards ? `<div class="marketing-gallery" aria-label="Portfolio gallery">${portfolioCards}</div>` : `<div class="marketing-gallery-empty">${data ? "The first public portfolio showcase is on its way." : "Portfolio examples are temporarily unavailable. Please try again shortly."}</div>`}
+      </section>
+      <section class="marketing-how">
+        <div><p class="marketing-kicker">A little structure, lots of room</p><h2>Your work deserves more than a list of links.</h2><p>Build a portfolio that brings your projects and experience into context—then adjust the way it looks as your work evolves.</p><a class="${buttonStyles.primaryButtonClasses}" href="/login">Explore the editor <span>→</span></a></div>
+        <div class="marketing-feature-list">
+          <article><b>01 · Curate</b><h3>Show the work that matters</h3><p>Build project stories, organize them into categories, and highlight selected work.</p></article>
+          <article><b>02 · Shape</b><h3>Make the pages yours</h3><p>Adjust colors, navigation, layouts, typography, and the sections you want to show.</p></article>
+          <article><b>03 · Share</b><h3>Keep it all in one place</h3><p>Present projects, skills, education, experience, and recommendations on your own portfolio.</p></article>
         </div>
       </section>
-      <footer class="[padding:24px] [border-top:1px_solid_#ded9d2] [color:#746c62] [text-align:center] [font-size:10px]">Koto is in beta. Features and availability may change as it develops.</footer>
+      <section class="marketing-privacy-notice"><b>Privacy matters.</b> Reference writers use Google sign-in to share a public profile name and photo with a recommendation. Koto does not request Google email data. Learn more in our <a href="/privacy_policy">Privacy Policy</a> and <a href="/terms_of_service">Terms of Service</a>.</section>
+      <footer class="marketing-footer"><a class="${commonStyles.wordmarkClasses}" href="/">koto</a><span>Koto is in beta. Features and availability may change as it develops.</span><nav><a href="/privacy_policy">Privacy Policy</a><a href="/terms_of_service">Terms of Service</a><a href="/login">Portfolio editor</a></nav></footer>
+    </main>
+  `;
+}
+
+function renderLegalPage(page: "privacy_policy" | "terms_of_service"): void {
+  const isPrivacy = page === "privacy_policy";
+  app.innerHTML = `
+    <main class="legal-page">
+      <header class="legal-header"><a class="${commonStyles.wordmarkClasses}" href="/">koto</a><a href="/login">Portfolio editor</a></header>
+      <article class="legal-content">
+        <a class="legal-back" href="/">← Koto home</a>
+        <p class="marketing-kicker">Koto · Open beta</p>
+        <h1>${isPrivacy ? "Privacy Policy" : "Terms of Service"}</h1>
+        <p class="legal-updated">Last updated: December 23, 2026</p>
+        ${isPrivacy ? `
+          <p>This policy explains what information Koto collects and how it is used when you visit <a href="https://www.yourkoto.com">yourkoto.com</a>, create or view a portfolio, or submit a recommendation.</p>
+          <h2>Information you provide</h2><p>Portfolio owners provide portfolio content such as their name, biography, projects, images, categories, skills, work and education history, contact details, theme settings, and links. Visitors may provide contact-form content in their own email application. Recommendation writers provide the recommendation text they submit.</p>
+          <h2>Google sign-in and Google user data</h2><p>If you choose “Continue with Google” to write a recommendation, Koto uses Google OAuth with the OpenID Connect <code>openid</code> and <code>profile</code> scopes. Koto receives your Google account’s stable subject identifier, display name, and profile photo URL. Koto does not request the Google email scope, fetch your email, or use Google data for advertising.</p>
+          <p>The subject identifier is stored to recognize your returning sign-in and let you edit or delete your own recommendation. Your display name and photo URL are stored with that recommendation. Recommendation text, profile name, and photo are shown publicly only after the portfolio owner approves the recommendation. The owner can also choose whether to feature it on their homepage or associate it with portfolio categories. The profile photo itself is served from its Google-hosted URL when displayed.</p>
+          <p>Koto does not sell Google user data or share it with data brokers, advertisers, or other services. Google data is used only to authenticate recommendation writers and display the writer’s name and picture alongside an approved recommendation. This use is limited to the user-facing functionality described here and follows the <a href="https://developers.google.com/terms/api-services-user-data-policy#limited-use">Google API Services User Data Policy, including its Limited Use requirements</a>.</p>
+          <h2>Storage, retention, and deletion</h2><p>Koto stores portfolio and recommendation data in its application database to operate the service. Your Google sign-in session is stored as a protected session token and expires after 30 days. OAuth authorization state is short-lived and deleted after callback processing or expiry. Recommendation writers can delete their own recommendations from the recommendations page; the portfolio owner can also delete a recommendation. Deletion removes the recommendation and its stored profile details from the active database. Backups or database snapshots may retain deleted data for a limited period until those backups are rotated.</p>
+          <h2>Security and access</h2><p>Session tokens are stored as hashes, and state-changing actions are protected against cross-site request forgery. Only the portfolio owner can review and manage references for that portfolio. No online service can guarantee absolute security; avoid putting highly sensitive information into public portfolio content or recommendations.</p>
+          <h2>Cookies and service providers</h2><p>Koto uses essential cookies to maintain editor sessions and recommendation-writer sign-in. They are not used for advertising. Google processes OAuth sign-in requests under its own privacy terms. The site is hosted using infrastructure providers that process data only to operate and secure the service.</p>
+          <h2>Children and changes</h2><p>Koto is a beta service intended for general portfolio publishing, not for children under 13. This policy may be updated as Koto changes; the current version will remain available at this URL.</p>
+          <h2>Contact</h2><p>Questions about this policy or a request to remove data can be sent to <a href="mailto:privacy@yourkoto.com">privacy@yourkoto.com</a>.</p>
+        ` : `
+          <p>These Terms of Service apply when you access Koto at <a href="https://www.yourkoto.com">yourkoto.com</a>. Koto is currently in beta and is provided by Em1e (“Koto,” “we,” or “us”). By using the service, you agree to these terms.</p>
+          <h2>Beta service</h2><p>Koto is under active development. Features may change, be unavailable, or be removed. We may suspend beta access for maintenance or safety. Do not rely on Koto as the only copy of important work; keep your own backups.</p>
+          <h2>Your account and content</h2><p>You are responsible for keeping your account credentials secure and for activity under your account. You retain ownership of content you submit. You grant Koto permission to host, store, reproduce, and publicly display that content as needed to provide the portfolio service and as directed by your visibility settings.</p>
+          <h2>Acceptable use</h2><p>Do not use Koto to violate the law, infringe others’ rights, distribute malicious code, mislead people, or publish content you do not have permission to share. Do not attempt to access another user’s account or data. You are responsible for ensuring that uploaded images, text, and recommendations are appropriate for public display.</p>
+          <h2>Recommendations</h2><p>Recommendation writers must submit truthful content they have the right to share. The portfolio owner decides whether to publish a recommendation and where it appears. Writers can edit or delete their own recommendation. The owner can moderate or remove submitted content.</p>
+          <h2>Third-party services and links</h2><p>Koto may use third-party services, including Google sign-in and embedded media providers. Their services are subject to their own terms and privacy policies. Koto is not responsible for third-party sites or content.</p>
+          <h2>Availability and liability</h2><p>Koto is provided “as is” and “as available” during beta, without warranties to the extent allowed by law. To the extent allowed by law, Koto is not liable for indirect or consequential loss, or loss of content, arising from beta use. Nothing in these terms limits rights that cannot legally be limited.</p>
+          <h2>Changes and contact</h2><p>We may update these terms as the service develops. Continued use after an update means you accept the revised terms. Questions can be sent to <a href="mailto:hello@yourkoto.com">hello@yourkoto.com</a>. See the <a href="/privacy_policy">Privacy Policy</a> for information about personal and Google user data.</p>
+        `}
+      </article>
+      <footer class="legal-footer"><a href="/privacy_policy">Privacy Policy</a><a href="/terms_of_service">Terms of Service</a><a href="/">Koto home</a></footer>
     </main>
   `;
 }
@@ -126,6 +183,7 @@ async function openPublicPortfolio(username: string, categoryPath: string[]): Pr
   const portfolio = normalizePortfolio(await getPublicPortfolio(username));
   portfolio.references = await getPublicReferences(username);
   if (categoryPath.length === 1 && categoryPath[0] === "references") {
+    applyPublicTheme(portfolio);
     const referenceSession = await getReferenceSession();
     let ownReference = null;
     if (referenceSession.authenticated) {
@@ -161,6 +219,18 @@ async function bootstrap(): Promise<void> {
         return part;
       }
     });
+    if (!parts.length) {
+      try {
+        renderMarketingHome(await getPublicHomeData());
+      } catch {
+        renderMarketingHome(null);
+      }
+      return;
+    }
+    if (parts.length === 1 && (parts[0] === "privacy_policy" || parts[0] === "terms_of_service")) {
+      renderLegalPage(parts[0]);
+      return;
+    }
     if (parts.length && parts[0] !== "login" && parts[0] !== "edit") {
       const route = parsePublicRoute(location.pathname);
       if (!route) {
@@ -189,14 +259,6 @@ async function bootstrap(): Promise<void> {
         return;
       }
       await openEditor(session.user);
-      return;
-    }
-    if (!parts.length) {
-      if (session.authenticated && session.user) {
-        location.replace(`/edit/${encodeURIComponent(session.user.username)}`);
-        return;
-      }
-      renderMarketingHome();
       return;
     }
   } catch (error) {

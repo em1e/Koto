@@ -8,6 +8,9 @@ function categoryLabel(category: Category, categories: Category[]): string {
 
 export function renderReferencesTab(portfolio: Portfolio): string {
   const references = portfolio.references ?? [];
+  if (!portfolio.settings.showRecommendations) {
+    return `<section class="editor-section"><h1>References</h1><p class="editor-empty">Recommendations are disabled for this portfolio. Enable them in Settings → Navbar to show the recommendations page and accept new submissions.</p></section>`;
+  }
   if (!references.length) {
     return `<section class="editor-section"><h1>References</h1><p class="editor-empty">References submitted by visitors will appear here for review.</p></section>`;
   }

@@ -177,6 +177,12 @@ export type Settings = {
   aboutPageQuote: string;
   aboutPageQuoteAttribution: string;
   showAboutPageQuote: boolean;
+  referencesPageTitle: string;
+  referencesPageDescription: string;
+  referencesPageLayout: "cards" | "list";
+  referencesPageShowIntroduction: boolean;
+  referencesPageShowDate: boolean;
+  showRecommendations: boolean;
   showAboutPageIntroduction: boolean;
   showHobbyGalleryOnAboutPage: boolean;
   showAboutImageOnAboutPage: boolean;
@@ -511,6 +517,12 @@ export const starterSettings: Settings = {
   aboutPageQuote: "",
   aboutPageQuoteAttribution: "",
   showAboutPageQuote: true,
+  referencesPageTitle: "Recommendations",
+  referencesPageDescription: "Words from people who have worked with me.",
+  referencesPageLayout: "cards",
+  referencesPageShowIntroduction: true,
+  referencesPageShowDate: false,
+  showRecommendations: true,
   showAboutPageIntroduction: true,
   showHobbyGalleryOnAboutPage: true,
   showAboutImageOnAboutPage: true,
@@ -873,6 +885,12 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
   settings.aboutPageQuote ??= starterSettings.aboutPageQuote;
   settings.aboutPageQuoteAttribution ??= starterSettings.aboutPageQuoteAttribution;
   settings.showAboutPageQuote ??= starterSettings.showAboutPageQuote;
+  settings.referencesPageTitle ??= starterSettings.referencesPageTitle;
+  settings.referencesPageDescription ??= starterSettings.referencesPageDescription;
+  settings.referencesPageLayout ??= starterSettings.referencesPageLayout;
+  settings.referencesPageShowIntroduction ??= starterSettings.referencesPageShowIntroduction;
+  settings.referencesPageShowDate ??= starterSettings.referencesPageShowDate;
+  settings.showRecommendations ??= starterSettings.showRecommendations;
   settings.aboutPageTitle ??= starterSettings.aboutPageTitle;
   settings.showAboutPageHeading ??= starterSettings.showAboutPageHeading;
   settings.aboutPageText ??= "";

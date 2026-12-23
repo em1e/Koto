@@ -60,7 +60,9 @@ export function renderPortfolioHome(portfolio: Portfolio, slug: string): string 
     ? renderHobbiesSection(hobbyItems, portfolio)
     : "";
   const certifications = renderCertificationsSection(portfolio);
-  const homepageReferences = (portfolio.references ?? []).filter((reference) => reference.showOnHomepage);
+  const homepageReferences = settings.showRecommendations
+    ? (portfolio.references ?? []).filter((reference) => reference.showOnHomepage)
+    : [];
   const references = homepageReferences.length
     ? `<section class="portfolio-references ${publicStyles.experiencePublicClasses}" aria-label="Recommendations">
         <div class="${publicStyles.publicSectionHeadingClasses}"><div><h2>Recommendations</h2></div></div>

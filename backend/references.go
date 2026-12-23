@@ -131,7 +131,7 @@ WHERE u.username = ? COLLATE NOCASE`, username).Scan(&ownerID); errors.Is(err, s
 	query.Set("client_id", clientID)
 	query.Set("redirect_uri", redirectURI)
 	query.Set("response_type", "code")
-	query.Set("scope", "openid email profile")
+	query.Set("scope", "openid profile")
 	query.Set("state", state)
 	query.Set("prompt", "select_account")
 	authorizeURL.RawQuery = query.Encode()
@@ -385,9 +385,34 @@ func scanPortfolioReference(scanner interface{ Scan(...any) error }) (portfolioR
 
 const referenceSelectColumns = `id, author_name, author_picture, content, category_ids, visible, show_on_homepage, created_at, updated_at`
 
+func (a *app) recommendationsEnabled(ownerID int64) (bool, error) {
+	var payload string
+	if err := a.db.QueryRow("SELECT payload FROM portfolios WHERE user_id = ?", ownerID).Scan(&payload); err != nil {
+		return false, err
+	}
+	var portfolio struct {
+		Settings struct {
+			ShowRecommendations *bool `json:"showRecommendations"`
+		} `json:"settings"`
+	}
+	if err := json.Unmarshal([]byte(payload), &portfolio); err != nil {
+		return false, err
+	}
+	return portfolio.Settings.ShowRecommendations == nil || *portfolio.Settings.ShowRecommendations, nil
+}
+
 func (a *app) handleGetPublicReferences(w http.ResponseWriter, r *http.Request) {
 	ownerID, ok := a.ownerIDForUsername(w, r.PathValue("username"))
 	if !ok {
+		return
+	}
+	enabled, err := a.recommendationsEnabled(ownerID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not load portfolio recommendations settings.")
+		return
+	}
+	if !enabled {
+		writeJSON(w, http.StatusOK, []portfolioReference{})
 		return
 	}
 	rows, err := a.db.Query(`SELECT `+referenceSelectColumns+` FROM portfolio_references
@@ -474,6 +499,15 @@ func (a *app) handleSaveMyReference(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusForbidden, "This sign-in is for a different portfolio.")
 		return
 	}
+	enabled, err := a.recommendationsEnabled(ownerID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not load portfolio recommendations settings.")
+		return
+	}
+	if !enabled {
+		writeError(w, http.StatusForbidden, "Recommendations are disabled for this portfolio.")
+		return
+	}
 	var input struct {
 		Content string `json:"content"`
 	}
@@ -485,7 +519,7 @@ func (a *app) handleSaveMyReference(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "References must be between 20 and 5,000 characters.")
 		return
 	}
-	_, err := a.db.Exec(`INSERT INTO portfolio_references
+	_, err = a.db.Exec(`INSERT INTO portfolio_references
 (id, owner_user_id, provider_subject, author_name, author_picture, content)
 VALUES (?, ?, ?, ?, ?, ?)
 ON CONFLICT(owner_user_id, provider_subject) DO UPDATE SET

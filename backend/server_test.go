@@ -503,7 +503,7 @@ func TestGoogleReferenceOAuthStartUsesConfiguredOriginAndSecureState(t *testing.
 	if location.Host != "accounts.google.com" ||
 		location.Query().Get("client_id") != "test-client-id" ||
 		location.Query().Get("redirect_uri") != "https://www.yourkoto.com/api/references/google/callback" ||
-		location.Query().Get("scope") != "openid email profile" {
+		location.Query().Get("scope") != "openid profile" {
 		t.Fatalf("unexpected Google authorization URL: %s", location)
 	}
 	cookies := response.Cookies()
@@ -516,6 +516,86 @@ func TestGoogleReferenceOAuthStartUsesConfiguredOriginAndSecureState(t *testing.
 	}
 	if ownerID != 1 {
 		t.Fatalf("OAuth state owner = %d, want 1", ownerID)
+	}
+}
+
+func TestPublicHomeReturnsCountsAndSafeGalleryCards(t *testing.T) {
+	app, server := testApp(t)
+	payload := `{"settings":{"title":"Studio","heroDescription":"Selected work","homepageBanner":"data:image/png;base64,aGVsbG8="},"categories":[{"name":"Design"}],"projects":[{"cover":"https://example.com/image.png"},{"cover":"data:image/svg+xml;base64,PHN2Zz4="}]}`
+	if _, err := app.db.Exec("INSERT INTO portfolios (user_id, payload) VALUES (1, ?)", payload); err != nil {
+		t.Fatal(err)
+	}
+
+	response, err := http.Get(server.URL + "/api/public-home")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("public home status = %d, want %d", response.StatusCode, http.StatusOK)
+	}
+	var result publicHomeResponse
+	if err := json.NewDecoder(response.Body).Decode(&result); err != nil {
+		t.Fatal(err)
+	}
+	if result.Portfolios != 1 || result.Projects != 2 || result.Categories != 1 {
+		t.Fatalf("unexpected public home counts: %#v", result)
+	}
+	if len(result.Gallery) != 1 || result.Gallery[0].Username != "mie" || result.Gallery[0].Title != "Studio" ||
+		result.Gallery[0].Description != "Selected work" || result.Gallery[0].ProjectCount != 2 ||
+		result.Gallery[0].Image != "data:image/png;base64,aGVsbG8=" {
+		t.Fatalf("unexpected public gallery card: %#v", result.Gallery)
+	}
+}
+
+func TestDisabledRecommendationsAreNotPublicAndCannotBeSubmitted(t *testing.T) {
+	app, server := testApp(t)
+	if _, err := app.db.Exec("INSERT INTO portfolios (user_id, payload) VALUES (1, ?)",
+		`{"settings":{"showRecommendations":false},"categories":[],"projects":[]}`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.db.Exec(`INSERT INTO portfolio_references
+(id, owner_user_id, provider_subject, author_name, content, visible)
+VALUES ('reference-1', 1, 'google-subject-1', 'Avery', 'A public recommendation with enough characters.', 1)`); err != nil {
+		t.Fatal(err)
+	}
+
+	response, err := http.Get(server.URL + "/api/portfolios/mie/references")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var publicReferences []portfolioReference
+	if err := json.NewDecoder(response.Body).Decode(&publicReferences); err != nil {
+		response.Body.Close()
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK || len(publicReferences) != 0 {
+		t.Fatalf("disabled recommendations response = %d, %#v", response.StatusCode, publicReferences)
+	}
+
+	writerToken := "disabled-reference-session"
+	writerCSRF := "disabled-reference-csrf"
+	expires := time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
+	if _, err := app.db.Exec(`INSERT INTO reference_sessions
+(token_hash, csrf_token, owner_user_id, provider_subject, author_name, author_picture, expires_at)
+VALUES (?, ?, 1, 'google-subject-2', 'Jordan Example', '', ?)`,
+		tokenHash(writerToken), writerCSRF, expires); err != nil {
+		t.Fatal(err)
+	}
+	request, _ := http.NewRequest(http.MethodPost, server.URL+"/api/portfolios/mie/references/mine",
+		bytes.NewReader([]byte(`{"content":"A sufficiently long recommendation for this test."}`)))
+	request.AddCookie(&http.Cookie{Name: referenceSessionCookieName, Value: writerToken})
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Origin", server.URL)
+	request.Header.Set("X-CSRF-Token", writerCSRF)
+	response, err = http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusForbidden {
+		t.Fatalf("submit with disabled recommendations status = %d, want %d", response.StatusCode, http.StatusForbidden)
 	}
 }
 

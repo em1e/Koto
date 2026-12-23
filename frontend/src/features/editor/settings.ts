@@ -147,6 +147,7 @@ export function renderSettings(
           ${renderProfileSettingsSections(portfolio, account)}
           ${renderLookAndFeel(settings, portfolio.appearanceTemplates)}
           ${renderAboutSettings(settings)}
+          ${renderReferencesPageSettings(settings)}
           ${renderStandaloneSkillsSettings(settings)}
           ${renderStandaloneLanguagesSettings(settings)}
           ${renderAboutPageSettingsFields(settings)}
@@ -170,6 +171,17 @@ export function renderSettings(
       </form>
     </section>
   `;
+}
+
+function renderReferencesPageSettings(settings: Settings): string {
+  return renderSettingsGroup("Recommendations page", `
+    <p class="[margin:0] [color:var(--muted)] [font-size:10px] [line-height:1.6]">Uses your portfolio's existing theme, typography, and navigation.</p>
+    <label>Page title<input name="referencesPageTitle" value="${escapeHtml(settings.referencesPageTitle)}" maxlength="80" /></label>
+    ${renderToggle("referencesPageShowIntroduction", "Show introduction", settings.referencesPageShowIntroduction)}
+    <label>Introduction<textarea name="referencesPageDescription" rows="3" maxlength="240">${escapeHtml(settings.referencesPageDescription)}</textarea></label>
+    <label>Recommendation layout<select name="referencesPageLayout">${renderSelectOptions(["cards", "list"], settings.referencesPageLayout)}</select></label>
+    ${renderToggle("referencesPageShowDate", "Show recommendation date", settings.referencesPageShowDate)}
+  `);
 }
 
 function renderAboutPageSettingsFields(settings: Settings): string {
@@ -523,6 +535,7 @@ function renderNavigationSettings(settings: Settings): string {
     ${renderToggle("navShowAbout", "Show About link when the section is available", settings.navShowAbout)}
     ${renderToggle("navShowCategories", "Show category links", settings.navShowCategories)}
     ${renderToggle("showSubcategoriesInNav", "Show subcategories", settings.showSubcategoriesInNav)}
+    ${renderToggle("showRecommendations", "Enable recommendations on this portfolio", settings.showRecommendations)}
     <label>Navigation placement<select name="nav">${renderSelectOptions(["top", "left", "right", "bottom"], settings.nav)}</select></label>
     ${renderToggle("navHoverBackground", "Show a background when hovering over navigation links", settings.navHoverBackground)}
     <div class="conditional-settings [&[hidden]]:[display:none] [display:grid] [gap:16px]" data-visible-when="navHoverBackground">
@@ -1442,6 +1455,12 @@ export function collectSettings(form: HTMLFormElement, settings: Settings): Sett
     homepageAboutQuote: String(data.get("homepageAboutQuote") ?? "").trim(),
     homepageAboutQuoteAttribution: String(data.get("homepageAboutQuoteAttribution") ?? "").trim(),
     showHomepageAboutQuote: checkboxValue("showHomepageAboutQuote", settings.showHomepageAboutQuote),
+    referencesPageTitle: String(data.get("referencesPageTitle") || settings.referencesPageTitle).trim(),
+    referencesPageDescription: String(data.get("referencesPageDescription") ?? settings.referencesPageDescription).trim(),
+    referencesPageLayout: String(data.get("referencesPageLayout") || settings.referencesPageLayout) as Settings["referencesPageLayout"],
+    referencesPageShowIntroduction: checkboxValue("referencesPageShowIntroduction", settings.referencesPageShowIntroduction),
+    referencesPageShowDate: checkboxValue("referencesPageShowDate", settings.referencesPageShowDate),
+    showRecommendations: checkboxValue("showRecommendations", settings.showRecommendations),
     showHomepageBanner: data.get("showHomepageBanner") === "on",
     homepageBanner: data.get("removeHomepageBanner") === "on" ? "" : String(data.get("homepageBannerStored") || settings.homepageBanner),
     homepageBannerHeight: Number(data.get("homepageBannerHeight") || settings.homepageBannerHeight),

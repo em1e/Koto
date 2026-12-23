@@ -83,7 +83,7 @@ export function bindPublicContact(root: HTMLElement): void {
 }
 
 // apply appearance settings to the public page.
-function applyPublicTheme(portfolio: Portfolio): void {
+export function applyPublicTheme(portfolio: Portfolio): void {
   const root = document.documentElement;
   const settings = portfolio.settings;
   const monochrome = settings.theme === "mono" ? monochromePalette(settings.background) : null;

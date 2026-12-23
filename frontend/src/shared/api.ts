@@ -141,6 +141,23 @@ export type ReferenceSessionResponse = {
   user?: { name: string; picture: string };
 };
 
+export type PublicHomeData = {
+  portfolios: number;
+  projects: number;
+  categories: number;
+  gallery: Array<{
+    username: string;
+    title: string;
+    description: string;
+    image: string;
+    projectCount: number;
+  }>;
+};
+
+export async function getPublicHomeData(): Promise<PublicHomeData> {
+  return await request<PublicHomeData>("/api/public-home");
+}
+
 export async function getReferenceSession(): Promise<ReferenceSessionResponse> {
   const session = await request<ReferenceSessionResponse & { csrfToken?: string }>("/api/references/session");
   referenceCsrfToken = session.csrfToken ?? "";

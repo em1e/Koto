@@ -139,6 +139,7 @@ func listenAddress() string {
 func (a *app) routes() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", a.handleHealth)
+	mux.HandleFunc("GET /api/public-home", a.handlePublicHome)
 	mux.HandleFunc("GET /api/session", a.handleSession)
 	mux.HandleFunc("POST /api/auth/login", a.handleLogin)
 	mux.HandleFunc("POST /api/auth/logout", a.requireAuth(a.handleLogout))
