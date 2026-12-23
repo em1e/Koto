@@ -206,6 +206,92 @@ func TestPortfolioAuthenticationOwnershipAndAccountRename(t *testing.T) {
 	}
 }
 
+func TestPortfolioPatchPreservesUnchangedDataAndUsesETags(t *testing.T) {
+	_, server := testApp(t)
+	cookie, csrf := loginForTest(t, server, "mie", "mie-test-password-2026")
+
+	payload := []byte(`{"portfolio":{"settings":{"theme":"original"},"categories":[],"projects":[{"id":"project-1","title":"Keep this project"}],"projectTemplates":[]}}`)
+	request, _ := http.NewRequest(http.MethodPut, server.URL+"/api/portfolio", bytes.NewReader(payload))
+	request.AddCookie(cookie)
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Origin", server.URL)
+	request.Header.Set("X-CSRF-Token", csrf)
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("initial portfolio save status = %d", response.StatusCode)
+	}
+
+	publicURL := server.URL + "/api/portfolios/mie"
+	response, err = http.Get(publicURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("initial public portfolio status = %d", response.StatusCode)
+	}
+	initialETag := response.Header.Get("ETag")
+	if initialETag == "" || response.Header.Get("Cache-Control") == "" {
+		t.Fatal("public portfolio response is missing cache validators")
+	}
+	conditional, _ := http.NewRequest(http.MethodGet, publicURL, nil)
+	conditional.Header.Set("If-None-Match", initialETag)
+	response, err = http.DefaultClient.Do(conditional)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusNotModified {
+		t.Fatalf("matching ETag status = %d, want %d", response.StatusCode, http.StatusNotModified)
+	}
+
+	patch := []byte(`{"settings":{"theme":"updated"}}`)
+	request, _ = http.NewRequest(http.MethodPatch, server.URL+"/api/portfolio", bytes.NewReader(patch))
+	request.AddCookie(cookie)
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Origin", server.URL)
+	request.Header.Set("X-CSRF-Token", csrf)
+	response, err = http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("portfolio patch status = %d", response.StatusCode)
+	}
+
+	response, err = http.Get(publicURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("updated public portfolio status = %d", response.StatusCode)
+	}
+	if response.Header.Get("ETag") == initialETag {
+		t.Fatal("portfolio update did not change its ETag")
+	}
+	var saved struct {
+		Settings map[string]string `json:"settings"`
+		Projects []struct {
+			Title string `json:"title"`
+		} `json:"projects"`
+	}
+	if err := json.NewDecoder(response.Body).Decode(&saved); err != nil {
+		t.Fatal(err)
+	}
+	if saved.Settings["theme"] != "updated" || saved.Settings["portfolioPath"] != "mie" {
+		t.Fatalf("settings after patch = %#v", saved.Settings)
+	}
+	if len(saved.Projects) != 1 || saved.Projects[0].Title != "Keep this project" {
+		t.Fatalf("projects were not preserved by settings patch: %#v", saved.Projects)
+	}
+}
+
 func TestMutationsRequireOriginAndCSRF(t *testing.T) {
 	_, server := testApp(t)
 	cookie, _ := loginForTest(t, server, "mie", "mie-test-password-2026")

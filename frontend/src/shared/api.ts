@@ -1,6 +1,13 @@
-import type { Portfolio } from "../domain/portfolio";
+import type { Portfolio, Settings } from "../domain/portfolio";
 
 export type Account = { username: string; email: string };
+export type PortfolioPatch = {
+  settings?: Partial<Settings>;
+  projects?: Portfolio["projects"];
+  categories?: Portfolio["categories"];
+  projectTemplates?: Portfolio["projectTemplates"];
+  appearanceTemplates?: Portfolio["appearanceTemplates"];
+};
 type SessionResponse = { authenticated: boolean; user?: Account; csrfToken?: string };
 
 let csrfToken = "";
@@ -75,6 +82,13 @@ export async function savePortfolio(portfolio: Portfolio): Promise<void> {
   await request<void>("/api/portfolio", {
     method: "PUT",
     body: JSON.stringify({ portfolio }),
+  });
+}
+
+export async function savePortfolioPatch(patch: PortfolioPatch): Promise<void> {
+  await request<void>("/api/portfolio", {
+    method: "PATCH",
+    body: JSON.stringify(patch),
   });
 }
 

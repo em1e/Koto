@@ -222,6 +222,7 @@ function renderAboutPageSettingsFields(settings: Settings): string {
           ${renderLayoutTemplates(settings, "aboutSkills")}
           ${renderSettingsSubtopic("Advanced About page skills layout", `
             <label>Skill arrangement<select name="aboutPageSkillGrouping">${renderSelectOptions(["flat", "sections"], settings.aboutPageSkillGrouping)}</select></label>
+            <label>Skill button alignment<select name="aboutPageSkillButtonAlignment">${renderSelectOptions(["left", "center", "right"], settings.aboutPageSkillButtonAlignment)}</select></label>
             ${renderToggle("aboutPageSkillShowProficiency", "Show skill proficiency", settings.aboutPageSkillShowProficiency)}
             ${renderToggle("aboutPageSkillShowRelatedWork", "Show related projects and experience", settings.aboutPageSkillShowRelatedWork)}
             ${renderToggle("aboutPageSkillShowGroupDescriptions", "Show skill section descriptions", settings.aboutPageSkillShowGroupDescriptions)}
@@ -533,6 +534,7 @@ function renderNavigationSettings(settings: Settings): string {
       <label>Link text color<input name="navLinkTextColor" type="color" value="${escapeHtml(settings.navLinkTextColor)}" /></label>
       <label>Navigation font<select name="navFont">${renderSelectOptions(["body", "serif", "mono"], settings.navFont)}</select></label>
       <label>Link alignment<select name="navAlignment">${renderSelectOptions(["left", "center", "right"], settings.navAlignment)}</select></label>
+      <label>Portfolio name alignment<select name="navBrandAlignment">${renderSelectOptions(["left", "center", "right"], settings.navBrandAlignment)}</select></label>
       <label class="range-label">Text size <output>${settings.navFontSize}px</output><input name="navFontSize" type="range" min="8" max="24" step="1" value="${settings.navFontSize}" /></label>
       <label class="range-label">Space between links <output>${settings.navGap}px</output><input name="navGap" type="range" min="0" max="60" step="1" value="${settings.navGap}" /></label>
       <label class="range-label">Horizontal padding <output>${settings.navLinkPaddingX}px</output><input name="navLinkPaddingX" type="range" min="0" max="30" step="1" value="${settings.navLinkPaddingX}" /></label>
@@ -635,6 +637,7 @@ function renderAboutSettings(settings: Settings): string {
       ${renderLayoutTemplates(settings, "homepageSkills")}
       ${renderSettingsSubtopic("Advanced homepage skills layout", `
         <label>Skill arrangement<select name="homepageSkillGrouping">${renderSelectOptions(["flat", "sections"], settings.homepageSkillGrouping)}</select></label>
+        <label>Skill button alignment<select name="homepageAboutSkillButtonAlignment">${renderSelectOptions(["left", "center", "right"], settings.homepageAboutSkillButtonAlignment)}</select></label>
         ${renderToggle("homepageAboutSkillShowProficiency", "Show proficiency labels", settings.homepageAboutSkillShowProficiency)}
         <label class="range-label">Space between skills<output>${settings.homepageAboutSkillGap}px</output><input name="homepageAboutSkillGap" type="range" min="0" max="24" step="1" value="${settings.homepageAboutSkillGap}" /></label>
       `)}
@@ -661,6 +664,7 @@ function renderStandaloneSkillsSettings(settings: Settings): string {
     ${renderLayoutTemplates(settings, "skills")}
     ${renderSettingsSubtopic("Advanced skills layout", `
       <label>Skill arrangement<select name="independentSkillsGrouping">${renderSelectOptions(["flat", "sections"], settings.independentSkillsGrouping)}</select></label>
+      <label>Skill button alignment<select name="independentSkillsButtonAlignment">${renderSelectOptions(["left", "center", "right"], settings.independentSkillsButtonAlignment)}</select></label>
       ${renderToggle("independentSkillsShowProficiency", "Show skill proficiency", settings.independentSkillsShowProficiency)}
       ${renderToggle("independentSkillsShowRelatedWork", "Show related projects and experience", settings.independentSkillsShowRelatedWork)}
       ${renderToggle("independentSkillsShowGroupDescriptions", "Show skill section descriptions", settings.independentSkillsShowGroupDescriptions)}
@@ -1489,6 +1493,7 @@ export function collectSettings(form: HTMLFormElement, settings: Settings): Sett
     homepageAboutSkillBubbleColor: String(data.get("homepageAboutSkillBubbleColor") || settings.homepageAboutSkillBubbleColor) as Settings["homepageAboutSkillBubbleColor"],
     homepageAboutSkillGap: Number(data.get("homepageAboutSkillGap") ?? settings.homepageAboutSkillGap),
     homepageSkillGrouping: String(data.get("homepageSkillGrouping") || settings.homepageSkillGrouping) as Settings["homepageSkillGrouping"],
+    homepageAboutSkillButtonAlignment: String(data.get("homepageAboutSkillButtonAlignment") || settings.homepageAboutSkillButtonAlignment) as Settings["homepageAboutSkillButtonAlignment"],
     showLanguagesInAbout: checkboxValue("showLanguagesInAbout", settings.showLanguagesInAbout),
     homepageAboutLanguageLayout: String(data.get("homepageAboutLanguageLayout") || settings.homepageAboutLanguageLayout) as Settings["homepageAboutLanguageLayout"],
     homepageAboutShowLanguagesHeading: checkboxValue("homepageAboutShowLanguagesHeading", settings.homepageAboutShowLanguagesHeading),
@@ -1498,6 +1503,7 @@ export function collectSettings(form: HTMLFormElement, settings: Settings): Sett
     independentSkillsShowHeading: checkboxValue("independentSkillsShowHeading", settings.independentSkillsShowHeading),
     independentSkillsLayout: String(data.get("independentSkillsLayout") || settings.independentSkillsLayout) as Settings["independentSkillsLayout"],
     independentSkillsGrouping: String(data.get("independentSkillsGrouping") || settings.independentSkillsGrouping) as Settings["independentSkillsGrouping"],
+    independentSkillsButtonAlignment: String(data.get("independentSkillsButtonAlignment") || settings.independentSkillsButtonAlignment) as Settings["independentSkillsButtonAlignment"],
     independentSkillsShowProficiency: checkboxValue("independentSkillsShowProficiency", settings.independentSkillsShowProficiency),
     independentSkillsShowRelatedWork: checkboxValue("independentSkillsShowRelatedWork", settings.independentSkillsShowRelatedWork),
     independentSkillsShowGroupDescriptions: checkboxValue("independentSkillsShowGroupDescriptions", settings.independentSkillsShowGroupDescriptions),
@@ -1517,6 +1523,7 @@ export function collectSettings(form: HTMLFormElement, settings: Settings): Sett
     contactPageShowForm: checkboxValue("contactPageShowForm", settings.contactPageShowForm),
     showAboutPageSkills: checkboxValue("showAboutPageSkills", settings.showAboutPageSkills),
     aboutPageSkillGrouping: String(data.get("aboutPageSkillGrouping") || settings.aboutPageSkillGrouping) as Settings["aboutPageSkillGrouping"],
+    aboutPageSkillButtonAlignment: String(data.get("aboutPageSkillButtonAlignment") || settings.aboutPageSkillButtonAlignment) as Settings["aboutPageSkillButtonAlignment"],
     showAboutPageLanguages: checkboxValue("showAboutPageLanguages", settings.showAboutPageLanguages),
     showHobbyGalleryOnAboutPage: checkboxValue("showHobbyGalleryOnAboutPage", settings.showHobbyGalleryOnAboutPage),
     showSkills: checkboxValue("showSkills", settings.showSkills),
@@ -1697,6 +1704,7 @@ export function collectSettings(form: HTMLFormElement, settings: Settings): Sett
       : String(data.get("navLinkBackground") || settings.navLinkBackground),
     navLinkTextColor: String(data.get("navLinkTextColor") || settings.navLinkTextColor),
     navAlignment: String(data.get("navAlignment") || settings.navAlignment) as Settings["navAlignment"],
+    navBrandAlignment: String(data.get("navBrandAlignment") || settings.navBrandAlignment) as Settings["navBrandAlignment"],
     navFont: String(data.get("navFont") || settings.navFont) as Settings["navFont"],
     navFontSize: Number(data.get("navFontSize") ?? settings.navFontSize),
     navGap: Number(data.get("navGap") ?? settings.navGap),

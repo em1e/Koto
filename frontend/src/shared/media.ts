@@ -17,12 +17,14 @@ export async function compressImageFile(file: File): Promise<string> {
     context.fillStyle = "#ffffff";
     context.fillRect(0, 0, canvas.width, canvas.height);
     context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    const blob = await new Promise<Blob>((resolve, reject) => {
+    const toBlob = (type: string, quality: number): Promise<Blob> => new Promise((resolve, reject) => {
       canvas.toBlob((result) => {
         if (result) resolve(result);
         else reject(new Error("This image could not be processed."));
-      }, "image/jpeg", 0.82);
+      }, type, quality);
     });
+    const webpBlob = await toBlob("image/webp", 0.78);
+    const blob = webpBlob.type === "image/webp" ? webpBlob : await toBlob("image/jpeg", 0.82);
     return await new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
       reader.addEventListener("load", () => {

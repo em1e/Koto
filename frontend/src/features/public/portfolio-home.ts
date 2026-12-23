@@ -71,6 +71,7 @@ export function renderPortfolioHome(portfolio: Portfolio, slug: string): string 
         aboutPageShowSkillsHeading: settings.independentSkillsShowHeading,
         aboutSkillLayout: settings.independentSkillsLayout,
         aboutPageSkillGrouping: settings.independentSkillsGrouping,
+        aboutPageSkillButtonAlignment: settings.independentSkillsButtonAlignment,
         aboutPageSkillShowProficiency: settings.independentSkillsShowProficiency,
         aboutPageSkillShowRelatedWork: settings.independentSkillsShowRelatedWork,
         aboutPageSkillShowGroupDescriptions: settings.independentSkillsShowGroupDescriptions,
@@ -228,7 +229,7 @@ function renderAboutSection(portfolio: Portfolio, profilePicture: string, slug: 
     const skillItems = skills.map((skill) => settings.homepageAboutSkillDisplay === "proficiency-bars"
       ? `<span class="homepage-skill-proficiency"><b>${escapeHtml(skill.name)}</b>${settings.homepageAboutSkillShowProficiency ? `<small>${skill.proficiency}/5</small>` : ""}<span class="about-skill-meter" role="img" aria-label="${skill.proficiency} out of 5 proficiency"><i style="width:${skill.proficiency * 20}%"></i></span></span>`
       : `<span class="homepage-skill-bubble portfolio-button portfolio-skill-button">${escapeHtml(skill.name)}</span>`).join("");
-    return `<div class="${publicStyles.skillsListClasses}">${skillItems}</div>`;
+    return `    <div class="${publicStyles.skillsListClasses}">${skillItems}</div>`;
   };
   const skillGroups = settings.homepageSkillGrouping === "sections"
     ? [
@@ -246,7 +247,7 @@ function renderAboutSection(portfolio: Portfolio, profilePicture: string, slug: 
     : [{ name: "", description: "", skills: homepageSkills }];
   const skills = hasSkills
     ? `
-      <div class="skills-section homepage-about-skills homepage-about-skills-${settings.homepageAboutSkillDisplay} skill-bubbles-${settings.homepageAboutSkillBubbleColor} ${headingAlignmentClass(sectionHeadingAlignment(settings, settings.skillsHeadingAlignment))}">
+      <div class="skills-section homepage-about-skills homepage-about-skills-${settings.homepageAboutSkillDisplay} skill-bubbles-${settings.homepageAboutSkillBubbleColor} skill-button-alignment-${settings.homepageAboutSkillButtonAlignment} ${headingAlignmentClass(sectionHeadingAlignment(settings, settings.skillsHeadingAlignment))}">
         ${settings.skillsHeading.trim() ? `<span class="${commonStyles.eyebrowClasses}">${escapeHtml(settings.skillsHeading)}</span>` : ""}
         ${skillGroups.map((group) => settings.homepageSkillGrouping === "sections"
           ? `<section class="homepage-skill-group"><div class="homepage-skill-group-heading"><h3>${escapeHtml(group.name || "Other skills")}</h3>${group.description ? `<p>${escapeHtml(group.description)}</p>` : ""}</div>${renderHomepageSkills(group.skills)}</section>`
@@ -511,7 +512,7 @@ function renderAboutSkills(portfolio: Portfolio, slug: string): string {
     <section class="[display:grid] [align-content:start] [gap:10px]">
       ${group.name ? `<div><h3 class="[margin:0] [font-family:var(--serif)] [font-size:19px] [font-weight:500]">${escapeHtml(group.name)}</h3>${group.description ? `<p class="[margin:4px_0_0] [color:var(--muted)] [font-size:11px]">${escapeHtml(group.description)}</p>` : ""}</div>` : ""}
       ${buttonLayout
-        ? `<div class="[display:flex] [flex-wrap:wrap] [gap:8px]">${group.skills.map((skill) => `<span class="portfolio-button portfolio-skill-button">${escapeHtml(skill.name)}</span>`).join("")}</div>`
+        ? `<div class="about-skill-buttons [display:flex] [flex-wrap:wrap] [gap:8px]">${group.skills.map((skill) => `<span class="portfolio-button portfolio-skill-button">${escapeHtml(skill.name)}</span>`).join("")}</div>`
         : group.skills.map((skill) => {
         const projects = portfolio.projects.filter((project) => project.skillIds?.includes(skill.id));
         const roles = settings.experience.filter((experience) => experience.skillIds?.includes(skill.id));
@@ -535,7 +536,7 @@ function renderAboutSkills(portfolio: Portfolio, slug: string): string {
       }).join("")}
     </section>
   `).join("");
-  return `<section class="about-skills-overview about-skills-${settings.aboutSkillLayout} about-page-skills-background-${settings.aboutPageSkillsBackground ? "on" : "off"} about-page-skills-border-${settings.aboutPageSkillsBorder ? "on" : "off"} ${publicStyles.experiencePublicClasses}" id="skills">
+  return `<section class="about-skills-overview about-skills-${settings.aboutSkillLayout} skill-button-alignment-${settings.aboutPageSkillButtonAlignment} about-page-skills-background-${settings.aboutPageSkillsBackground ? "on" : "off"} about-page-skills-border-${settings.aboutPageSkillsBorder ? "on" : "off"} ${publicStyles.experiencePublicClasses}" id="skills">
     ${settings.aboutPageShowSkillsHeading ? `<div class="${publicStyles.publicSectionHeadingClasses} ${headingAlignmentClass(settings.aboutPageSectionHeadingAlignment)}"><div><h2>${escapeHtml(settings.aboutPageSkillsHeading || "Skills")}</h2></div></div>` : ""}
     <div class="${publicStyles.experienceContentPanelClasses} ${buttonLayout ? "[grid-template-columns:minmax(0,_1fr)]" : "[display:grid] [grid-template-columns:repeat(auto-fit,_minmax(min(100%,_260px),_1fr))] [gap:18px]"}">${cards}</div>
   </section>`;

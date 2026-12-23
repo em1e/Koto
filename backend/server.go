@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log"
 	"net"
@@ -34,6 +35,7 @@ const maxRequestBytes = 25 << 20
 const maxPortfolioRequestBytes = 100 << 20
 
 var usernamePattern = regexp.MustCompile(`^[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*$`)
+var settingKeyPattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*$`)
 var dummyPasswordHash []byte
 
 type account struct {
@@ -142,6 +144,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("POST /api/auth/logout", a.requireAuth(a.handleLogout))
 	mux.HandleFunc("GET /api/portfolio", a.requireAuth(a.handleGetOwnPortfolio))
 	mux.HandleFunc("PUT /api/portfolio", a.requireAuth(a.handleSaveOwnPortfolio))
+	mux.HandleFunc("PATCH /api/portfolio", a.requireAuth(a.handlePatchOwnPortfolio))
 	mux.HandleFunc("GET /api/portfolios/{username}", a.handleGetPublicPortfolio)
 	mux.HandleFunc("POST /api/profile", a.requireAuth(a.handleUpdateProfile))
 	mux.HandleFunc("/", a.handleStatic)
@@ -315,7 +318,7 @@ func (a *app) handleGetOwnPortfolio(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusInternalServerError, "Could not load this portfolio.")
 		return
 	}
-	writeJSON(w, http.StatusOK, json.RawMessage(`{"portfolio":`+payload+`}`))
+	writePortfolioPayload(w, `{"portfolio":`, payload, "}")
 }
 
 // handleSaveOwnPortfolio validates and stores the signed-in accounts data.
@@ -357,8 +360,8 @@ func (a *app) handleSaveOwnPortfolio(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "The portfolio data could not be saved.")
 		return
 	}
-	_, err = a.db.Exec(`INSERT INTO portfolios (user_id, payload, updated_at) VALUES (?, ?, CURRENT_TIMESTAMP)
-ON CONFLICT(user_id) DO UPDATE SET payload = excluded.payload, updated_at = CURRENT_TIMESTAMP`,
+	_, err = a.db.Exec(`INSERT INTO portfolios (user_id, payload, updated_at) VALUES (?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+ON CONFLICT(user_id) DO UPDATE SET payload = excluded.payload, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`,
 		session.Account.ID, string(payload))
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "Could not save this portfolio.")
@@ -385,7 +388,105 @@ WHERE u.username = ? COLLATE NOCASE`, username).Scan(&payload)
 		writeError(w, http.StatusInternalServerError, "Could not load this portfolio.")
 		return
 	}
-	writeJSON(w, http.StatusOK, json.RawMessage(payload))
+	payloadHash := sha256.Sum256([]byte(payload))
+	etag := fmt.Sprintf(`"%x"`, payloadHash)
+	w.Header().Set("Cache-Control", "public, max-age=30, stale-while-revalidate=120")
+	w.Header().Set("ETag", etag)
+	if matchesETag(r.Header.Get("If-None-Match"), etag) {
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	writePortfolioPayload(w, "", payload, "")
+}
+
+func (a *app) handlePatchOwnPortfolio(w http.ResponseWriter, r *http.Request) {
+	session := sessionFromContext(r)
+	if !a.validateCSRF(w, r, session) {
+		return
+	}
+	var patch map[string]json.RawMessage
+	if !decodeJSONWithLimit(w, r, &patch, maxPortfolioRequestBytes) {
+		return
+	}
+	paths := make([]string, 0)
+	values := make([]string, 0)
+	for key, raw := range patch {
+		if !json.Valid(raw) {
+			writeError(w, http.StatusBadRequest, "The portfolio update contains invalid JSON.")
+			return
+		}
+		switch key {
+		case "settings":
+			var settings map[string]json.RawMessage
+			if err := json.Unmarshal(raw, &settings); err != nil {
+				writeError(w, http.StatusBadRequest, "The settings update is invalid.")
+				return
+			}
+			for setting, value := range settings {
+				if !settingKeyPattern.MatchString(setting) || setting == "portfolioPath" {
+					writeError(w, http.StatusBadRequest, "The settings update contains an invalid field.")
+					return
+				}
+				paths = append(paths, `$."settings"."`+setting+`"`)
+				values = append(values, string(value))
+			}
+		case "projects", "categories", "projectTemplates", "appearanceTemplates":
+			paths = append(paths, `$."`+key+`"`)
+			values = append(values, string(raw))
+		default:
+			writeError(w, http.StatusBadRequest, "The portfolio update contains an unsupported field.")
+			return
+		}
+	}
+	if len(paths) == 0 {
+		writeError(w, http.StatusBadRequest, "The portfolio update is empty.")
+		return
+	}
+
+	query := "UPDATE portfolios SET payload = json_set(payload"
+	args := make([]any, 0, len(paths)*2+1)
+	for index, path := range paths {
+		query += ", ?, json(?)"
+		args = append(args, path, values[index])
+	}
+	query += "), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE user_id = ?"
+	args = append(args, session.Account.ID)
+	result, err := a.db.Exec(query, args...)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not save this portfolio update.")
+		return
+	}
+	changed, err := result.RowsAffected()
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not confirm the portfolio update.")
+		return
+	}
+	if changed == 0 {
+		writeError(w, http.StatusNotFound, "The portfolio has not been created yet.")
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func writePortfolioPayload(w http.ResponseWriter, prefix, payload, suffix string) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusOK)
+	for _, part := range []string{prefix, payload, suffix} {
+		if _, err := io.WriteString(w, part); err != nil {
+			log.Printf("write portfolio response: %v", err)
+			return
+		}
+	}
+}
+
+func matchesETag(header, etag string) bool {
+	for _, candidate := range strings.Split(header, ",") {
+		candidate = strings.TrimSpace(candidate)
+		if candidate == "*" || candidate == etag {
+			return true
+		}
+	}
+	return false
 }
 
 // handleUpdateProfile changes account details and keeps its URL in sync
@@ -441,10 +542,10 @@ func (a *app) handleUpdateProfile(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusInternalServerError, "Could not update the password.")
 			return
 		}
-		_, err = tx.Exec("UPDATE users SET username = ?, email = ?, password_hash = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+		_, err = tx.Exec("UPDATE users SET username = ?, email = ?, password_hash = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
 			username, email, hash, session.Account.ID)
 	} else {
-		_, err = tx.Exec("UPDATE users SET username = ?, email = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
+		_, err = tx.Exec("UPDATE users SET username = ?, email = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?",
 			username, email, session.Account.ID)
 	}
 	if err != nil {
@@ -482,7 +583,7 @@ func (a *app) handleUpdateProfile(w http.ResponseWriter, r *http.Request) {
 				writeError(w, http.StatusInternalServerError, "Could not update the portfolio address.")
 				return
 			}
-			if _, err := tx.Exec("UPDATE portfolios SET payload = ?, updated_at = CURRENT_TIMESTAMP WHERE user_id = ?", string(payloadJSON), session.Account.ID); err != nil {
+			if _, err := tx.Exec("UPDATE portfolios SET payload = ?, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE user_id = ?", string(payloadJSON), session.Account.ID); err != nil {
 				writeError(w, http.StatusInternalServerError, "Could not update the portfolio address.")
 				return
 			}
@@ -498,11 +599,6 @@ func (a *app) handleUpdateProfile(w http.ResponseWriter, r *http.Request) {
 	if err := tx.Commit(); err != nil {
 		writeError(w, http.StatusInternalServerError, "Could not update the account.")
 		return
-	}
-	if username != session.Account.Username {
-		if _, err := a.db.Exec("UPDATE portfolios SET updated_at = CURRENT_TIMESTAMP WHERE user_id = ?", session.Account.ID); err != nil {
-			log.Printf("update portfolio timestamp after username change: %v", err)
-		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"user": newUser})
 }

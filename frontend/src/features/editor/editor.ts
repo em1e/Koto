@@ -1,7 +1,7 @@
 import { newId, normalizePortfolio, type Portfolio, type ProofBlock, type Settings } from "../../domain/portfolio";
 import { escapeHtml } from "../../shared/html";
 import { compressImageFile } from "../../shared/media";
-import { ApiError, logout, savePortfolio, updateAccount, type Account } from "../../shared/api";
+import { ApiError, logout, savePortfolioPatch, updateAccount, type Account, type PortfolioPatch } from "../../shared/api";
 import {
   addProofBlock,
   bindProofBlockRemoval,
@@ -56,6 +56,45 @@ import * as editorStyles from "../../shared/styles/editor";
 
 type EditorTab = "projects" | "categories" | "experience" | "education" | "hobbies" | "certifications" | "skills" | "languages" | "settings" | "templates";
 
+function mergePortfolioPatches(current: PortfolioPatch | null, next: PortfolioPatch): PortfolioPatch {
+  return {
+    settings: { ...current?.settings, ...next.settings },
+    projects: next.projects ?? current?.projects,
+    categories: next.categories ?? current?.categories,
+    projectTemplates: next.projectTemplates ?? current?.projectTemplates,
+    appearanceTemplates: next.appearanceTemplates ?? current?.appearanceTemplates,
+  };
+}
+
+function hasPortfolioPatch(patch: PortfolioPatch): boolean {
+  return Boolean(
+    (patch.settings && Object.keys(patch.settings).length)
+    || patch.projects
+    || patch.categories
+    || patch.projectTemplates
+    || patch.appearanceTemplates,
+  );
+}
+
+function areSettingsValuesEqual(left: unknown, right: unknown): boolean {
+  if (Object.is(left, right)) return true;
+  if (!left || !right || typeof left !== "object" || typeof right !== "object") return false;
+  if (Array.isArray(left) !== Array.isArray(right)) return false;
+  const leftRecord = left as Record<string, unknown>;
+  const rightRecord = right as Record<string, unknown>;
+  const leftKeys = Object.keys(leftRecord);
+  const rightKeys = Object.keys(rightRecord);
+  return leftKeys.length === rightKeys.length
+    && leftKeys.every((key) => Object.hasOwn(rightRecord, key) && areSettingsValuesEqual(leftRecord[key], rightRecord[key]));
+}
+
+function changedSettings(previous: Settings, current: Settings): Partial<Settings> {
+  const changedEntries = (Object.keys(current) as (keyof Settings)[])
+    .filter((key) => key !== "portfolioPath" && !areSettingsValuesEqual(previous[key], current[key]))
+    .map((key) => [key, current[key]]);
+  return Object.fromEntries(changedEntries) as Partial<Settings>;
+}
+
 const imagePositionFieldByInput: Record<string, string> = {
   coverFile: "coverPositionX",
   bannerFile: "bannerPositionX",
@@ -81,6 +120,8 @@ export function startEditor(
   let query = "";
   let saveState: "saved" | "saving" | "error" = "saved";
   let saveQueue = Promise.resolve();
+  let savePending: PortfolioPatch | null = null;
+  let saveWorkerActive = false;
   let saveVersion = 0;
   let toastTimeout: number | undefined;
 
@@ -116,6 +157,11 @@ export function startEditor(
         ${count === null ? "" : `<span class="${editorStyles.tabCountClasses}">${count}</span>`}
       </button>
     `).join("");
+    const mobileTabButtons = tabs.map(([key, label, count]) => `
+      <button type="button" class="mobile-editor-tab ${activeTab === key ? "active" : ""}" data-tab="${key}" ${activeTab === key ? 'aria-current="page"' : ""}>
+        <span>${label}</span>${count === null ? "" : `<span class="mobile-editor-tab-count">${count}</span>`}
+      </button>
+    `).join("");
 
     app.innerHTML = `
       <div class="${editorStyles.editorShellClasses}">
@@ -134,6 +180,18 @@ export function startEditor(
             </span>
             <a class="${buttonStyles.previewButtonClasses}" href="/${encodeURIComponent(slug)}" target="_blank" rel="noreferrer">Preview</a>
             <button type="button" class="${buttonStyles.logoutButtonClasses}" data-action="logout">Log out</button>
+          </div>
+          <div class="mobile-editor-menu-wrap">
+            <button type="button" class="mobile-editor-menu-toggle" aria-expanded="false" aria-controls="mobile-editor-menu" aria-label="Open editor menu">
+              <span></span><span></span><span></span>
+            </button>
+            <div class="mobile-editor-menu" id="mobile-editor-menu" hidden>
+              <nav class="mobile-editor-menu-tabs" aria-label="Editor sections">${mobileTabButtons}</nav>
+              <div class="mobile-editor-menu-actions">
+                <a href="/${encodeURIComponent(slug)}" target="_blank" rel="noreferrer">Preview portfolio</a>
+                <button type="button" data-action="logout">Log out</button>
+              </div>
+            </div>
           </div>
         </header>
         <nav class="${editorStyles.tabsClasses}" aria-label="Portfolio editor tabs">
@@ -203,29 +261,60 @@ export function startEditor(
     }
   }
 
-  function persist(refreshContent = false): void {
+  function startPendingSaves(): void {
+    if (saveWorkerActive || !savePending) return;
+    saveWorkerActive = true;
+    saveQueue = (async () => {
+      while (savePending) {
+        const patch = savePending;
+        savePending = null;
+        const version = saveVersion;
+        try {
+          await savePortfolioPatch(patch);
+          if (version === saveVersion) {
+            saveState = "saved";
+            updateSaveStatus();
+          }
+        } catch (error: unknown) {
+          if (version === saveVersion) {
+            console.error("Could not save the Koto portfolio to the backend.", error);
+            if (error instanceof ApiError && error.status === 401) {
+              window.location.assign("/login");
+              break;
+            }
+            saveState = "error";
+            updateSaveStatus();
+            notify(error instanceof Error ? error.message : "The portfolio could not be saved.");
+          }
+          if (!savePending) break;
+          savePending = mergePortfolioPatches(patch, savePending);
+        }
+      }
+    })().finally(() => {
+      saveWorkerActive = false;
+      if (savePending) startPendingSaves();
+    });
+  }
+
+  function persist(refreshContent = false, patch?: PortfolioPatch): void {
+    if (refreshContent) renderActiveContent();
+    const nextPatch = patch ?? {
+      settings: portfolio.settings,
+      categories: portfolio.categories,
+      projects: portfolio.projects,
+      projectTemplates: portfolio.projectTemplates,
+      appearanceTemplates: portfolio.appearanceTemplates,
+    };
+    if (!hasPortfolioPatch(nextPatch)) {
+      saveState = "saved";
+      updateSaveStatus();
+      return;
+    }
     saveState = "saving";
     updateSaveStatus();
-    if (refreshContent) renderActiveContent();
-    const version = ++saveVersion;
-    const snapshot = structuredClone(portfolio);
-    saveQueue = saveQueue.then(async () => {
-      await savePortfolio(snapshot);
-      if (version === saveVersion) {
-        saveState = "saved";
-        updateSaveStatus();
-      }
-    }).catch((error: unknown) => {
-      if (version !== saveVersion) return;
-      console.error("Could not save the Koto portfolio to the backend.", error);
-      if (error instanceof ApiError && error.status === 401) {
-        window.location.assign("/login");
-        return;
-      }
-      saveState = "error";
-      updateSaveStatus();
-      notify(error instanceof Error ? error.message : "The portfolio could not be saved.");
-    });
+    saveVersion += 1;
+    savePending = mergePortfolioPatches(savePending, nextPatch);
+    startPendingSaves();
   }
 
   // show a short message after an editor action.
@@ -458,14 +547,21 @@ export function startEditor(
       else if (tab === "education") portfolio.settings.education = portfolio.settings.education.filter((item) => item.id !== id);
       else if (tab === "hobbies") portfolio.settings.hobbies = portfolio.settings.hobbies.filter((item) => item.id !== id);
       else portfolio.settings.certifications = portfolio.settings.certifications.filter((item) => item.id !== id);
-      persist(true);
+      const settingsPatch = tab === "experience"
+        ? { experience: portfolio.settings.experience }
+        : tab === "education"
+          ? { education: portfolio.settings.education }
+          : tab === "hobbies"
+            ? { hobbies: portfolio.settings.hobbies }
+            : { certifications: portfolio.settings.certifications };
+      persist(true, { settings: settingsPatch });
     } else if (action === "toggle-home-featured") {
       const id = button.dataset.id;
       if (!id) return;
       const featuredIds = portfolio.settings.homeFeaturedProjectIds.filter((featuredId) => featuredId !== id);
       if (featuredIds.length === portfolio.settings.homeFeaturedProjectIds.length) featuredIds.push(id);
       portfolio.settings.homeFeaturedProjectIds = featuredIds;
-      persist(true);
+      persist(true, { settings: { homeFeaturedProjectIds: portfolio.settings.homeFeaturedProjectIds } });
     } else if (action === "toggle-category-featured") {
       const category = portfolio.categories.find((item) => item.id === button.dataset.categoryId);
       const id = button.dataset.id;
@@ -474,7 +570,7 @@ export function startEditor(
       if (featuredIds.has(id)) featuredIds.delete(id);
       else featuredIds.add(id);
       category.featuredProjectIds = [...featuredIds];
-      persist(true);
+      persist(true, { categories: portfolio.categories });
     } else if (action === "new-project") {
       app.querySelector<HTMLDivElement>("#modal-root")!.innerHTML = renderProjectModal(portfolio);
       bindProofBlockRemoval(app.querySelector("#modal-root")!);
@@ -501,7 +597,7 @@ export function startEditor(
         name: name.trim().slice(0, 60),
         settings: structuredClone(settings),
       });
-      await persistAndWait();
+      await persistAndWait({ appearanceTemplates: portfolio.appearanceTemplates });
     } else if (action === "duplicate-appearance-template") {
       const source = portfolio.appearanceTemplates.find((item) => item.id === button.dataset.id);
       const form = app.querySelector<HTMLFormElement>('[data-form="settings"]');
@@ -514,14 +610,14 @@ export function startEditor(
         name: name.trim().slice(0, 60),
         settings: structuredClone(source.settings),
       });
-      await persistAndWait();
+      await persistAndWait({ appearanceTemplates: portfolio.appearanceTemplates });
     } else if (action === "overwrite-appearance-template") {
       const template = portfolio.appearanceTemplates.find((item) => item.id === button.dataset.id);
       const form = app.querySelector<HTMLFormElement>('[data-form="settings"]');
       if (!template || !form || !window.confirm(`Overwrite "${template.name}" with the current settings?`)) return;
       if (!await saveSettingsBeforeTemplateAction(form)) return;
       template.settings = structuredClone(portfolio.settings);
-      await persistAndWait();
+      await persistAndWait({ appearanceTemplates: portfolio.appearanceTemplates });
     } else if (action === "apply-appearance-template") {
       const template = portfolio.appearanceTemplates.find((item) => item.id === button.dataset.id);
       const form = app.querySelector<HTMLFormElement>('[data-form="settings"]');
@@ -532,7 +628,7 @@ export function startEditor(
       const template = portfolio.appearanceTemplates.find((item) => item.id === button.dataset.id);
       if (!template || !window.confirm(`Delete the "${template.name}" theme?`)) return;
       portfolio.appearanceTemplates = portfolio.appearanceTemplates.filter((item) => item.id !== template.id);
-      persist();
+      persist(false, { appearanceTemplates: portfolio.appearanceTemplates });
     } else if (action === "logout") {
       void logout()
         .then(() => window.location.assign("/login"))
@@ -559,7 +655,11 @@ export function startEditor(
         category.featuredProjectIds = (category.featuredProjectIds ?? [])
           .filter((id) => id !== button.dataset.id);
       });
-      persist(true);
+      persist(true, {
+        projects: portfolio.projects,
+        categories: portfolio.categories,
+        settings: { homeFeaturedProjectIds: portfolio.settings.homeFeaturedProjectIds },
+      });
     } else if (action === "toggle-project-menu") {
       const menu = button.parentElement?.querySelector<HTMLElement>(".project-actions-menu");
       const open = menu?.hidden ?? true;
@@ -604,7 +704,7 @@ export function startEditor(
           tags: [...project.tags],
           proof: project.proof.map((block) => ({ ...block })),
         });
-        persist(true);
+        persist(true, { projects: portfolio.projects });
       }
     } else if (action === "delete-category") {
       const category = portfolio.categories.find((item) => item.id === button.dataset.id);
@@ -625,11 +725,11 @@ export function startEditor(
         category.featuredProjectIds = (category.featuredProjectIds ?? [])
           .filter((id) => portfolio.projects.some((project) => project.id === id));
       });
-      persist(true);
+      persist(true, { categories: portfolio.categories, projects: portfolio.projects });
     } else if (action === "apply-template") {
       addStarter(portfolio, button.dataset.template!);
       activeTab = "projects";
-      persist(true);
+      persist(true, { categories: portfolio.categories, projects: portfolio.projects });
     } else if (action === "new-project-template") {
       app.querySelector<HTMLDivElement>("#modal-root")!.innerHTML = renderProjectTemplateModal();
     } else if (action === "edit-project-template") {
@@ -639,7 +739,7 @@ export function startEditor(
       const template = portfolio.projectTemplates.find((item) => item.id === button.dataset.id);
       if (!template || !window.confirm(`Remove the "${template.name}" template?`)) return;
       portfolio.projectTemplates = portfolio.projectTemplates.filter((item) => item.id !== button.dataset.id);
-      persist(true);
+      persist(true, { projectTemplates: portfolio.projectTemplates });
     } else if (action === "use-project-template") {
       const modal = app.querySelector<HTMLDivElement>("#modal-root");
       const templateId = modal?.querySelector<HTMLSelectElement>('[name="projectTemplate"]')?.value;
@@ -768,7 +868,8 @@ export function startEditor(
     preview.style.backgroundImage = `url("${objectUrl}")`;
   });
 
-  async function saveSettingsFormValues(form: HTMLFormElement): Promise<boolean> {
+  async function saveSettingsFormValues(form: HTMLFormElement): Promise<Partial<Settings> | null> {
+    const previousSettings = portfolio.settings;
     const desiredUsername = form.querySelector<HTMLInputElement>('[name="profileUsername"]')?.value.trim() ?? account.username;
     const desiredEmail = form.querySelector<HTMLInputElement>('[name="profileEmail"]')?.value.trim() ?? account.email;
     const currentPassword = form.querySelector<HTMLInputElement>('[name="currentPassword"]')?.value ?? "";
@@ -776,12 +877,12 @@ export function startEditor(
     const confirmNewPassword = form.querySelector<HTMLInputElement>('[name="confirmNewPassword"]')?.value ?? "";
     if (newPassword && newPassword !== confirmNewPassword) {
       notify("The new passwords do not match.");
-      return false;
+      return null;
     }
     const accountChanged = desiredUsername !== account.username || desiredEmail !== account.email || Boolean(newPassword);
     if (accountChanged && !currentPassword) {
       notify("Enter your current password to update account details.");
-      return false;
+      return null;
     }
     let settings: Settings;
     const bannerFile = form.querySelector<HTMLInputElement>('[name="homepageBannerFile"]')?.files?.[0];
@@ -802,32 +903,47 @@ export function startEditor(
       }
     } catch (error) {
       notify(error instanceof Error ? error.message : "The settings could not be saved.");
-      return false;
+      return null;
     }
     settings.portfolioPath = account.username;
     settings.contactEmail = account.email;
     const validSkillIds = new Set(settings.skillCatalog.map((skill) => skill.id));
     const retainKnownSkills = (skillIds: string[] | undefined): string[] =>
       (skillIds ?? []).filter((id) => validSkillIds.has(id));
-    portfolio.projects.forEach((project) => { project.skillIds = retainKnownSkills(project.skillIds); });
-    portfolio.categories.forEach((category) => { category.skillIds = retainKnownSkills(category.skillIds); });
-    settings.experience.forEach((item) => { item.skillIds = retainKnownSkills(item.skillIds); });
-    settings.education.forEach((item) => { item.skillIds = retainKnownSkills(item.skillIds); });
-    settings.certifications.forEach((item) => { item.skillIds = retainKnownSkills(item.skillIds); });
+    portfolio.projects.forEach((project) => {
+      if (project.skillIds && project.skillIds.some((id) => !validSkillIds.has(id))) {
+        project.skillIds = retainKnownSkills(project.skillIds);
+      }
+    });
+    portfolio.categories.forEach((category) => {
+      if (category.skillIds && category.skillIds.some((id) => !validSkillIds.has(id))) {
+        category.skillIds = retainKnownSkills(category.skillIds);
+      }
+    });
+    settings.experience.forEach((item) => {
+      if (item.skillIds && item.skillIds.some((id) => !validSkillIds.has(id))) item.skillIds = retainKnownSkills(item.skillIds);
+    });
+    settings.education.forEach((item) => {
+      if (item.skillIds && item.skillIds.some((id) => !validSkillIds.has(id))) item.skillIds = retainKnownSkills(item.skillIds);
+    });
+    settings.certifications.forEach((item) => {
+      if (item.skillIds && item.skillIds.some((id) => !validSkillIds.has(id))) item.skillIds = retainKnownSkills(item.skillIds);
+    });
     portfolio.settings = settings;
     updateEditorHeader();
-    return true;
+    return changedSettings(previousSettings, settings);
   }
 
-  async function persistAndWait(): Promise<boolean> {
-    persist();
+  async function persistAndWait(patch?: PortfolioPatch): Promise<boolean> {
+    persist(false, patch);
     await saveQueue;
     return saveState === "saved";
   }
 
   async function saveSettingsBeforeTemplateAction(form: HTMLFormElement): Promise<boolean> {
-    if (!await saveSettingsFormValues(form)) return false;
-    if (!await persistAndWait()) {
+    const settingsPatch = await saveSettingsFormValues(form);
+    if (settingsPatch === null) return false;
+    if (!await persistAndWait({ settings: settingsPatch })) {
       notify("Save the current settings before changing a theme template.");
       return false;
     }
@@ -839,6 +955,7 @@ export function startEditor(
     const form = event.target;
     if (!(form instanceof HTMLFormElement) || !form.dataset.form) return;
     event.preventDefault();
+    let patch: PortfolioPatch = {};
     if (form.dataset.form === "project") {
       const project = collectProject(form);
       try {
@@ -851,6 +968,7 @@ export function startEditor(
       const index = portfolio.projects.findIndex((item) => item.id === project.id);
       if (index < 0) portfolio.projects.unshift(project);
       else portfolio.projects[index] = project;
+      patch.projects = portfolio.projects;
     } else if (form.dataset.form === "category") {
       const existing = portfolio.categories.find((item) => item.id === form.dataset.id);
       const category = collectCategory(form, existing);
@@ -871,6 +989,7 @@ export function startEditor(
       const index = portfolio.categories.findIndex((item) => item.id === category.id);
       if (index < 0) portfolio.categories.push(category);
       else portfolio.categories[index] = category;
+      patch.categories = portfolio.categories;
     } else if (form.dataset.form === "profile-entry") {
       const tab = form.dataset.tab;
       if (tab !== "experience" && tab !== "education" && tab !== "hobbies" && tab !== "certifications") {
@@ -919,7 +1038,12 @@ export function startEditor(
         notify(error instanceof Error ? error.message : "The profile images could not be processed.");
         return;
       }
+      if (tab === "experience") patch.settings = { experience: portfolio.settings.experience };
+      else if (tab === "education") patch.settings = { education: portfolio.settings.education };
+      else if (tab === "hobbies") patch.settings = { hobbies: portfolio.settings.hobbies };
+      else patch.settings = { certifications: portfolio.settings.certifications };
     } else if (form.dataset.form === "skills") {
+      const previousSettings = portfolio.settings;
       try {
         portfolio.settings = { ...portfolio.settings, ...collectSkillsContent(form) };
       } catch (error) {
@@ -929,20 +1053,47 @@ export function startEditor(
       const validSkillIds = new Set(portfolio.settings.skillCatalog.map((skill) => skill.id));
       const retainKnownSkills = (skillIds: string[] | undefined): string[] =>
         (skillIds ?? []).filter((id) => validSkillIds.has(id));
-      portfolio.projects.forEach((project) => { project.skillIds = retainKnownSkills(project.skillIds); });
-      portfolio.categories.forEach((category) => { category.skillIds = retainKnownSkills(category.skillIds); });
-      portfolio.settings.experience.forEach((item) => { item.skillIds = retainKnownSkills(item.skillIds); });
-      portfolio.settings.education.forEach((item) => { item.skillIds = retainKnownSkills(item.skillIds); });
-      portfolio.settings.certifications.forEach((item) => { item.skillIds = retainKnownSkills(item.skillIds); });
+      const projectsChanged = portfolio.projects.some((project) =>
+        project.skillIds?.some((id) => !validSkillIds.has(id)),
+      );
+      const categoriesChanged = portfolio.categories.some((category) =>
+        category.skillIds?.some((id) => !validSkillIds.has(id)),
+      );
+      if (projectsChanged) {
+        portfolio.projects = portfolio.projects.map((project) => project.skillIds?.some((id) => !validSkillIds.has(id))
+          ? { ...project, skillIds: retainKnownSkills(project.skillIds) }
+          : project);
+      }
+      if (categoriesChanged) {
+        portfolio.categories = portfolio.categories.map((category) => category.skillIds?.some((id) => !validSkillIds.has(id))
+          ? { ...category, skillIds: retainKnownSkills(category.skillIds) }
+          : category);
+      }
+      portfolio.settings.experience = portfolio.settings.experience.map((item) =>
+        item.skillIds?.some((id) => !validSkillIds.has(id)) ? { ...item, skillIds: retainKnownSkills(item.skillIds) } : item,
+      );
+      portfolio.settings.education = portfolio.settings.education.map((item) =>
+        item.skillIds?.some((id) => !validSkillIds.has(id)) ? { ...item, skillIds: retainKnownSkills(item.skillIds) } : item,
+      );
+      portfolio.settings.certifications = portfolio.settings.certifications.map((item) =>
+        item.skillIds?.some((id) => !validSkillIds.has(id)) ? { ...item, skillIds: retainKnownSkills(item.skillIds) } : item,
+      );
+      patch.settings = changedSettings(previousSettings, portfolio.settings);
+      if (projectsChanged) patch.projects = portfolio.projects;
+      if (categoriesChanged) patch.categories = portfolio.categories;
     } else if (form.dataset.form === "languages") {
+      const previousSettings = portfolio.settings;
       try {
         portfolio.settings = { ...portfolio.settings, ...collectLanguagesContent(form) };
       } catch (error) {
         notify(error instanceof Error ? error.message : "The languages could not be saved.");
         return;
       }
+      patch.settings = changedSettings(previousSettings, portfolio.settings);
     } else if (form.dataset.form === "settings") {
-      if (!await saveSettingsFormValues(form)) return;
+      const settingsPatch = await saveSettingsFormValues(form);
+      if (settingsPatch === null) return;
+      patch.settings = settingsPatch;
     } else if (form.dataset.form === "project-template") {
       const existing = portfolio.projectTemplates.find((item) => item.id === form.dataset.id);
       try {
@@ -965,11 +1116,12 @@ export function startEditor(
       }
       if (existing) portfolio.projectTemplates = portfolio.projectTemplates.map((item) => item.id === existing.id ? template : item);
       else portfolio.projectTemplates.push(template);
+      patch.projectTemplates = portfolio.projectTemplates;
     }
     closeModal();
     const refreshContent = form.dataset.form !== "settings";
     if (form.dataset.form === "settings") updateEditorHeader();
-    persist(refreshContent);
+    persist(refreshContent, patch);
   }
 
   // reconnect input handlers after the editor rerenders
@@ -991,6 +1143,22 @@ export function startEditor(
   app.addEventListener("click", (event) => {
     const target = event.target;
     if (!(target instanceof HTMLElement)) return;
+    const menuToggle = target.closest<HTMLButtonElement>(".mobile-editor-menu-toggle");
+    const mobileMenu = app.querySelector<HTMLElement>("#mobile-editor-menu");
+    if (menuToggle && mobileMenu) {
+      const open = mobileMenu.hidden;
+      mobileMenu.hidden = !open;
+      menuToggle.setAttribute("aria-expanded", String(open));
+      menuToggle.setAttribute("aria-label", open ? "Close editor menu" : "Open editor menu");
+      return;
+    }
+    if (!target.closest(".mobile-editor-menu-wrap") && mobileMenu && !mobileMenu.hidden) {
+      mobileMenu.hidden = true;
+      app.querySelector<HTMLButtonElement>(".mobile-editor-menu-toggle")
+        ?.setAttribute("aria-expanded", "false");
+      app.querySelector<HTMLButtonElement>(".mobile-editor-menu-toggle")
+        ?.setAttribute("aria-label", "Open editor menu");
+    }
     const layoutTemplate = target.closest<HTMLButtonElement>("[data-layout-template]");
     if (layoutTemplate?.dataset.layoutTemplate) {
       const form = layoutTemplate.closest<HTMLFormElement>("form");
@@ -1078,11 +1246,13 @@ export function startEditor(
       }
       return;
     }
-    const tab = target.closest<HTMLButtonElement>(".tabs button[data-tab]");
+    const tab = target.closest<HTMLButtonElement>(".tabs button[data-tab], .mobile-editor-menu-tabs button[data-tab]");
     if (tab) {
+      const selectedFromMobileMenu = Boolean(tab.closest(".mobile-editor-menu-tabs"));
       activeTab = tab.dataset.tab as EditorTab;
       query = "";
       render();
+      if (selectedFromMobileMenu) app.querySelector<HTMLButtonElement>(".mobile-editor-menu-toggle")?.focus();
       return;
     }
     const theme = target.closest<HTMLButtonElement>("[data-theme]");
@@ -1233,5 +1403,15 @@ export function startEditor(
     if (toggle) toggle.textContent = open ? "Hide Preview" : "Side Preview";
   });
   app.addEventListener("submit", (event) => void handleSubmit(event));
+  window.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    const menu = app.querySelector<HTMLElement>("#mobile-editor-menu");
+    if (!menu || menu.hidden) return;
+    menu.hidden = true;
+    const toggle = app.querySelector<HTMLButtonElement>(".mobile-editor-menu-toggle");
+    toggle?.setAttribute("aria-expanded", "false");
+    toggle?.setAttribute("aria-label", "Open editor menu");
+    toggle?.focus();
+  });
   render();
 }

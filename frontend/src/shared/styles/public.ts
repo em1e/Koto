@@ -91,6 +91,7 @@ export const publicEmptyClasses = [
 
 export const publicSiteClasses = [
   "[.live-preview-frame_&]:[width:100%] [.live-preview-frame_&]:[min-width:0] [position:relative] [isolation:isolate]",
+  "[max-width:100vw] [overflow-x:clip]",
   "[min-height:100vh] [color:var(--ink)]",
   "[background-color:var(--page-bg)]",
   "[&::before]:[content:''] [&::before]:[position:fixed] [&::before]:[inset:0] [&::before]:[z-index:-1] [&::before]:[pointer-events:none]",
@@ -174,11 +175,11 @@ export const homepageBannerClasses = [
 ].join(" ");
 
 export const publicMainPortfolioHomeClasses = [
-  "public-main [.live-preview-frame_&]:[width:100%] [.live-preview-frame_&]:[padding:0_12px]",
+  "public-main [.live-preview-frame_&]:[width:100%] [.live-preview-frame_&]:[padding:0_12px] [min-width:0] [max-width:100%]",
   "[width:min(1120px,_100%)] [margin:0_auto] [padding:0_clamp(22px,_6vw,_80px)]",
   "[.nav-left_&]:[width:100%] [.nav-left_&]:[grid-column:2] [.nav-left_&]:[grid-row:1]",
-  "[.nav-right_&]:[width:100%] [.nav-right_&]:[grid-column:2] [.nav-right_&]:[grid-row:1]",
-  "[.nav-right_&]:[grid-column:1] [.nav-bottom_&]:[padding-bottom:65px]",
+  "[.nav-right_&]:[width:100%] [.nav-right_&]:[grid-column:1] [.nav-right_&]:[grid-row:1]",
+  "[.nav-bottom_&]:[padding-bottom:65px]",
   "max-[780px]:[padding-right:22px] max-[780px]:[padding-left:22px]",
   "max-[560px]:[padding-right:16px] max-[560px]:[padding-left:16px]",
   "[.preview-fullwidth_.live-preview-frame_&]:[width:100%]",
@@ -669,7 +670,7 @@ export const publicHeaderClasses = [
 ].join(" ");
 
 export const publicBrandClasses = [
-  "public-brand [&_span]:[color:var(--accent)] [.live-preview-frame_&]:[font-size:10px]",
-  "[color:var(--ink)] [font-family:var(--serif)] [font-size:19px] [text-decoration:none]",
-  "max-[560px]:[font-size:16px] [.preview-fullwidth_.live-preview-frame_&]:[font-size:19px]",
+  "public-brand [&_span]:[color:var(--accent)] [.live-preview-frame_&]:[font-size:14px]",
+  "[color:var(--ink)] [font-family:var(--serif)] [font-size:23px] [text-decoration:none]",
+  "max-[560px]:[font-size:18px] [.preview-fullwidth_.live-preview-frame_&]:[font-size:23px]",
 ].join(" ");

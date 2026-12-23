@@ -173,6 +173,7 @@ export type Settings = {
   aboutPageSkillsHeading: string;
   aboutPageShowSkillsHeading: boolean;
   aboutPageSkillGrouping: "flat" | "sections";
+  aboutPageSkillButtonAlignment: TextAlignment;
   aboutPageSkillShowProficiency: boolean;
   aboutPageSkillShowRelatedWork: boolean;
   aboutPageSkillShowGroupDescriptions: boolean;
@@ -225,6 +226,7 @@ export type Settings = {
   homepageAboutSkillBubbleColor: "surface" | "accent" | "transparent";
   homepageAboutSkillGap: number;
   homepageSkillGrouping: "flat" | "sections";
+  homepageAboutSkillButtonAlignment: TextAlignment;
   showLanguagesInAbout: boolean;
   homepageAboutLanguageLayout: "cards" | "compact" | "buttons";
   homepageAboutShowLanguagesHeading: boolean;
@@ -247,6 +249,7 @@ export type Settings = {
   independentSkillsShowHeading: boolean;
   independentSkillsLayout: "cards" | "compact" | "buttons";
   independentSkillsGrouping: "flat" | "sections";
+  independentSkillsButtonAlignment: TextAlignment;
   independentSkillsShowProficiency: boolean;
   independentSkillsShowRelatedWork: boolean;
   independentSkillsShowGroupDescriptions: boolean;
@@ -434,6 +437,7 @@ export type Settings = {
   navLinkBackground: string;
   navLinkTextColor: string;
   navAlignment: "left" | "center" | "right";
+  navBrandAlignment: "left" | "center" | "right";
   navFont: "body" | "serif" | "mono";
   navFontSize: number;
   navGap: number;
@@ -499,6 +503,7 @@ export const starterSettings: Settings = {
   aboutPageSkillsHeading: "Skills",
   aboutPageShowSkillsHeading: true,
   aboutPageSkillGrouping: "flat",
+  aboutPageSkillButtonAlignment: "left",
   aboutPageSkillShowProficiency: true,
   aboutPageSkillShowRelatedWork: true,
   aboutPageSkillShowGroupDescriptions: true,
@@ -551,6 +556,7 @@ export const starterSettings: Settings = {
   homepageAboutSkillBubbleColor: "surface",
   homepageAboutSkillGap: 7,
   homepageSkillGrouping: "flat",
+  homepageAboutSkillButtonAlignment: "left",
   showLanguagesInAbout: false,
   homepageAboutLanguageLayout: "cards",
   homepageAboutShowLanguagesHeading: true,
@@ -573,6 +579,7 @@ export const starterSettings: Settings = {
   independentSkillsShowHeading: true,
   independentSkillsLayout: "cards",
   independentSkillsGrouping: "flat",
+  independentSkillsButtonAlignment: "left",
   independentSkillsShowProficiency: true,
   independentSkillsShowRelatedWork: true,
   independentSkillsShowGroupDescriptions: true,
@@ -760,6 +767,7 @@ export const starterSettings: Settings = {
   navLinkBackground: "transparent",
   navLinkTextColor: "#817d75",
   navAlignment: "center",
+  navBrandAlignment: "left",
   navFont: "body",
   navFontSize: 12,
   navGap: 23,
@@ -881,6 +889,7 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
   settings.aboutTextAlignment ??= starterSettings.aboutTextAlignment;
   settings.aboutSkillLayout ??= starterSettings.aboutSkillLayout;
   settings.aboutPageSkillGrouping ??= starterSettings.aboutPageSkillGrouping;
+  settings.aboutPageSkillButtonAlignment ??= starterSettings.aboutPageSkillButtonAlignment;
   settings.aboutPageShowSkillsHeading ??= starterSettings.aboutPageShowSkillsHeading;
   settings.aboutPageSkillShowProficiency ??= starterSettings.aboutPageSkillShowProficiency;
   settings.aboutPageSkillShowRelatedWork ??= starterSettings.aboutPageSkillShowRelatedWork;
@@ -912,6 +921,7 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
   settings.homepageAboutSkillBubbleColor ??= starterSettings.homepageAboutSkillBubbleColor;
   settings.homepageAboutSkillGap ??= starterSettings.homepageAboutSkillGap;
   settings.homepageSkillGrouping ??= starterSettings.homepageSkillGrouping;
+  settings.homepageAboutSkillButtonAlignment ??= starterSettings.homepageAboutSkillButtonAlignment;
   settings.showLanguagesInAbout ??= starterSettings.showLanguagesInAbout;
   settings.homepageAboutLanguageLayout ??= starterSettings.homepageAboutLanguageLayout;
   settings.homepageAboutShowLanguagesHeading ??= starterSettings.homepageAboutShowLanguagesHeading;
@@ -973,6 +983,7 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
   settings.independentSkillsShowHeading ??= starterSettings.independentSkillsShowHeading;
   settings.independentSkillsLayout ??= starterSettings.independentSkillsLayout;
   settings.independentSkillsGrouping ??= starterSettings.independentSkillsGrouping;
+  settings.independentSkillsButtonAlignment ??= starterSettings.independentSkillsButtonAlignment;
   settings.independentSkillsShowProficiency ??= starterSettings.independentSkillsShowProficiency;
   settings.independentSkillsShowRelatedWork ??= starterSettings.independentSkillsShowRelatedWork;
   settings.independentSkillsShowGroupDescriptions ??= starterSettings.independentSkillsShowGroupDescriptions;
@@ -1213,6 +1224,10 @@ export function normalizePortfolio(portfolio: Portfolio): Portfolio {
     settings.navLinkBackground = starterSettings.navLinkBackground;
   }
   settings.navAlignment ??= starterSettings.navAlignment;
+  settings.navBrandAlignment ??= starterSettings.navBrandAlignment;
+  if (!["left", "center", "right"].includes(settings.navBrandAlignment)) {
+    settings.navBrandAlignment = starterSettings.navBrandAlignment;
+  }
   settings.navFont ??= starterSettings.navFont;
   settings.navFontSize = Math.min(24, Math.max(8, settings.navFontSize ?? starterSettings.navFontSize));
   settings.navGap = Math.min(60, Math.max(0, settings.navGap ?? starterSettings.navGap));
