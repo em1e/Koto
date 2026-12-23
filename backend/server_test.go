@@ -599,6 +599,56 @@ VALUES (?, ?, 1, 'google-subject-2', 'Jordan Example', '', ?)`,
 	}
 }
 
+func TestReferenceLogoutClearsOnlyReferenceSession(t *testing.T) {
+	app, server := testApp(t)
+	writerToken := "writer-reference-logout-session"
+	writerCSRF := "writer-reference-logout-csrf"
+	expires := time.Now().Add(time.Hour).UTC().Format(time.RFC3339)
+	if _, err := app.db.Exec(`INSERT INTO reference_sessions
+(token_hash, csrf_token, owner_user_id, provider_subject, author_name, author_picture, expires_at)
+VALUES (?, ?, 1, 'google-subject-logout', 'Avery Example', '', ?)`,
+		tokenHash(writerToken), writerCSRF, expires); err != nil {
+		t.Fatal(err)
+	}
+	ownerCookie, _ := loginForTest(t, server, "mie", "mie-test-password-2026")
+	request, _ := http.NewRequest(http.MethodPost, server.URL+"/api/references/logout", nil)
+	request.AddCookie(&http.Cookie{Name: referenceSessionCookieName, Value: writerToken})
+	request.AddCookie(ownerCookie)
+	request.Header.Set("Origin", server.URL)
+	request.Header.Set("X-CSRF-Token", writerCSRF)
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusNoContent {
+		t.Fatalf("reference logout status = %d, want %d", response.StatusCode, http.StatusNoContent)
+	}
+	var remaining int
+	if err := app.db.QueryRow("SELECT COUNT(*) FROM reference_sessions WHERE token_hash = ?", tokenHash(writerToken)).Scan(&remaining); err != nil {
+		t.Fatal(err)
+	}
+	if remaining != 0 {
+		t.Fatal("reference session was not deleted")
+	}
+	sessionRequest, _ := http.NewRequest(http.MethodGet, server.URL+"/api/session", nil)
+	sessionRequest.AddCookie(ownerCookie)
+	sessionResponse, err := http.DefaultClient.Do(sessionRequest)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sessionResponse.Body.Close()
+	var ownerSession struct {
+		Authenticated bool `json:"authenticated"`
+	}
+	if err := json.NewDecoder(sessionResponse.Body).Decode(&ownerSession); err != nil {
+		t.Fatal(err)
+	}
+	if !ownerSession.Authenticated {
+		t.Fatal("reference logout unexpectedly ended portfolio owner session")
+	}
+}
+
 func TestReferenceWriterAndOwnerManagement(t *testing.T) {
 	app, server := testApp(t)
 	if _, err := app.db.Exec("INSERT INTO portfolios (user_id, payload) VALUES (1, ?)", `{"settings":{},"categories":[{"id":"design","name":"Design"}],"projects":[]}`); err != nil {

@@ -345,12 +345,12 @@ export function renderPortfolioAboutPage(portfolio: Portfolio, slug: string): st
       <main class="${publicStyles.publicMainPortfolioHomeClasses}">
         ${settings.showAboutPageHeading ? renderPublicPageHeader({
           backHref: `/${encodeURIComponent(slug)}`,
-          backText: "Back to portfolio",
+          backText: "Back to homepage",
           title: settings.aboutPageTitle || "About me",
           alignment: settings.aboutPageHeadingAlignment,
         }) : renderPublicPageHeader({
           backHref: `/${encodeURIComponent(slug)}`,
-          backText: "Back to portfolio",
+          backText: "Back to homepage",
           alignment: settings.aboutPageHeadingAlignment,
         })}
         ${aboutIntroSection}
@@ -396,7 +396,7 @@ export function renderPortfolioContactPage(portfolio: Portfolio, slug: string): 
       <main class="${publicStyles.publicMainPortfolioHomeClasses}">
         ${renderPublicPageHeader({
           backHref: `/${encodeURIComponent(slug)}`,
-          backText: "Back to portfolio",
+          backText: "Back to homepage",
           title: settings.contactPageTitle || "Get in touch",
           description: settings.contactPageText,
           alignment: settings.contactPageHeadingAlignment,

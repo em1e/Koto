@@ -156,6 +156,7 @@ func (a *app) routes() http.Handler {
 	mux.HandleFunc("GET /api/references/google/start", a.handleGoogleReferenceLogin)
 	mux.HandleFunc("GET /api/references/google/callback", a.handleGoogleReferenceCallback)
 	mux.HandleFunc("GET /api/references/session", a.handleReferenceSession)
+	mux.HandleFunc("POST /api/references/logout", a.requireReferenceAuth(a.handleReferenceLogout))
 	mux.HandleFunc("GET /api/portfolio/references", a.requireAuth(a.handleGetPortfolioReferences))
 	mux.HandleFunc("PATCH /api/portfolio/references/{id}", a.requireAuth(a.handleUpdatePortfolioReference))
 	mux.HandleFunc("DELETE /api/portfolio/references/{id}", a.requireAuth(a.handleDeletePortfolioReference))

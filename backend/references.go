@@ -298,6 +298,22 @@ func (a *app) handleReferenceSession(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (a *app) handleReferenceLogout(w http.ResponseWriter, r *http.Request) {
+	session := referenceSessionFromContext(r)
+	if !a.validateReferenceCSRF(w, r, session) {
+		return
+	}
+	if _, err := a.db.Exec("DELETE FROM reference_sessions WHERE token_hash = ?", tokenHash(session.SessionID)); err != nil {
+		writeError(w, http.StatusInternalServerError, "Could not end Google sign-in.")
+		return
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name: referenceSessionCookieName, Value: "", Path: "/", HttpOnly: true,
+		Secure: a.cookieSecure, SameSite: http.SameSiteLaxMode, MaxAge: -1,
+	})
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (a *app) requireReferenceAuth(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		session, ok := a.referenceSessionFromRequest(r)

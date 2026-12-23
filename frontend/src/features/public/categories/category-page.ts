@@ -169,7 +169,7 @@ export function renderCategoryPage(portfolio: Portfolio, slug: string, category:
         ${banner}
         ${renderPublicPageHeader({
           backHref,
-          backText: parentCategory ? "Back to category" : "Back to portfolio",
+          backText: parentCategory ? "Back to category" : "Back to homepage",
           title: category.name,
           summary: category.summary,
           description: category.description || `A collection of ${category.name.toLowerCase()} projects.`,

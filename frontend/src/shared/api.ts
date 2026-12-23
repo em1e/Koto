@@ -24,7 +24,7 @@ export class ApiError extends Error {
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
-  const isReferenceWrite = path.includes("/references/mine");
+  const isReferenceWrite = path.includes("/references/mine") || path === "/api/references/logout";
   const requestCsrfToken = isReferenceWrite ? referenceCsrfToken : csrfToken;
   if (init.method && init.method !== "GET" && init.method !== "HEAD" && path !== "/api/auth/login" && requestCsrfToken) {
     headers.set("X-CSRF-Token", requestCsrfToken);
@@ -162,6 +162,11 @@ export async function getReferenceSession(): Promise<ReferenceSessionResponse> {
   const session = await request<ReferenceSessionResponse & { csrfToken?: string }>("/api/references/session");
   referenceCsrfToken = session.csrfToken ?? "";
   return session;
+}
+
+export async function logoutReferenceSession(): Promise<void> {
+  await request<void>("/api/references/logout", { method: "POST" });
+  referenceCsrfToken = "";
 }
 
 export async function getMyReference(username: string): Promise<Reference | null> {

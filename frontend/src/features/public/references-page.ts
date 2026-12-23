@@ -1,6 +1,7 @@
 import type { Portfolio, Reference } from "../../domain/portfolio";
 import {
   deleteMyReference,
+  logoutReferenceSession,
   saveMyReference,
   type ReferenceSessionResponse,
 } from "../../shared/api";
@@ -43,7 +44,7 @@ export function renderReferencesPage(
     ? ""
     : session.authenticated && user
     ? `<section class="reference-writer-panel">
-        <div class="reference-writer-identity">${user.picture ? `<img src="${escapeHtml(user.picture)}" alt="" loading="lazy" />` : ""}<div><b>${escapeHtml(user.name)}</b><span>Signed in with Google</span></div></div>
+        <div class="reference-writer-identity">${user.picture ? `<img src="${escapeHtml(user.picture)}" alt="" loading="lazy" />` : ""}<div><b>${escapeHtml(user.name)}</b><span>Signed in with Google</span></div><button type="button" class="button quiet reference-logout" data-reference-logout>Sign out</button></div>
         <form class="reference-writer-form" data-reference-form>
           <label for="reference-content">Your recommendation</label>
           <textarea id="reference-content" name="content" rows="6" minlength="20" maxlength="5000" required placeholder="Write at least 20 characters about your experience working with this person.">${escapeHtml(ownReference?.content ?? "")}</textarea>
@@ -70,7 +71,7 @@ export function renderReferencesPage(
       <main class="${publicStyles.publicMainPortfolioHomeClasses} references-layout-${portfolio.settings.referencesPageLayout}">
         ${renderPublicPageHeader({
           backHref: `/${encodeURIComponent(slug)}`,
-          backText: "Back to portfolio",
+          backText: "Back to homepage",
           title: portfolio.settings.referencesPageTitle || "Recommendations",
           description: portfolio.settings.referencesPageShowIntroduction ? portfolio.settings.referencesPageDescription : "",
           alignment: portfolio.settings.referencesPageHeadingAlignment,
@@ -89,6 +90,20 @@ export function renderReferencesPage(
 export function bindReferencesPage(root: HTMLElement, slug: string): void {
   const form = root.querySelector<HTMLFormElement>("[data-reference-form]");
   const status = root.querySelector<HTMLElement>("[data-reference-status]");
+  root.querySelector<HTMLButtonElement>("[data-reference-logout]")?.addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    if (!(button instanceof HTMLButtonElement)) return;
+    button.disabled = true;
+    button.textContent = "Signing out…";
+    try {
+      await logoutReferenceSession();
+      window.location.reload();
+    } catch (error) {
+      if (status) status.textContent = error instanceof Error ? error.message : "Could not sign out.";
+      button.disabled = false;
+      button.textContent = "Sign out";
+    }
+  });
   form?.addEventListener("submit", async (event) => {
     event.preventDefault();
     const textarea = form.querySelector<HTMLTextAreaElement>('[name="content"]');

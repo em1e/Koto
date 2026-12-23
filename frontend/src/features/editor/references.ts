@@ -9,14 +9,14 @@ function categoryLabel(category: Category, categories: Category[]): string {
 export function renderReferencesTab(portfolio: Portfolio): string {
   const references = portfolio.references ?? [];
   if (!portfolio.settings.showRecommendations) {
-    return `<section class="editor-section"><h1>References</h1><p class="editor-empty">Recommendations are disabled for this portfolio. Enable them in Settings → Navbar to show the recommendations page and accept new submissions.</p></section>`;
+    return `<section class="references-editor tab-page"><header class="references-editor-heading"><div><h1>References</h1><p>Review and manage visitor recommendations.</p></div></header><div class="references-editor-empty"><b>Recommendations are disabled</b><p>Enable them in Settings → Navbar to show the recommendations page and accept new submissions.</p></div></section>`;
   }
   if (!references.length) {
-    return `<section class="editor-section"><h1>References</h1><p class="editor-empty">References submitted by visitors will appear here for review.</p></section>`;
+    return `<section class="references-editor tab-page"><header class="references-editor-heading"><div><h1>References</h1><p>Review and manage visitor recommendations.</p></div></header><div class="references-editor-empty"><b>No recommendations yet</b><p>Recommendations submitted by visitors will appear here for review.</p></div></section>`;
   }
   return `
-    <section class="editor-section [display:grid] [gap:16px]">
-      <header><h1>References</h1><p>Approve references, choose where they appear, or remove them.</p></header>
+    <section class="references-editor tab-page">
+      <header class="references-editor-heading"><div><h1>References</h1><p>Approve recommendations, choose where they appear, or remove them.</p></div></header>
       ${references.map((reference) => renderReference(reference, portfolio.categories)).join("")}
     </section>
   `;
@@ -24,22 +24,24 @@ export function renderReferencesTab(portfolio: Portfolio): string {
 
 function renderReference(reference: Reference, categories: Category[]): string {
   const categoryChoices = categories.map((category) => `
-    <label class="[display:flex] [align-items:center] [gap:7px] [font-size:11px]">
+    <label class="reference-category-choice">
       <input type="checkbox" data-reference-category value="${escapeHtml(category.id)}" ${reference.categoryIds.includes(category.id) ? "checked" : ""} />
       ${escapeHtml(categoryLabel(category, categories))}
     </label>
   `).join("");
   return `
-    <article class="reference-editor-card [display:grid] [gap:12px] [padding:16px] [border:1px_solid_var(--line)] [border-radius:10px] [background:var(--surface)]" data-reference-id="${escapeHtml(reference.id)}">
-      <header class="[display:flex] [align-items:center] [gap:10px]">
-        ${reference.authorPicture ? `<img src="${escapeHtml(reference.authorPicture)}" alt="" class="[width:38px] [height:38px] [border-radius:50%] [object-fit:cover]" />` : ""}
-        <div><h2 class="[margin:0] [font-size:14px]">${escapeHtml(reference.authorName)}</h2><p class="[margin:4px_0_0] [color:var(--muted)] [font-size:10px]">Submitted ${escapeHtml(reference.createdAt ?? "")}</p></div>
+    <article class="reference-editor-card" data-reference-id="${escapeHtml(reference.id)}">
+      <header class="reference-editor-author">
+        ${reference.authorPicture ? `<img src="${escapeHtml(reference.authorPicture)}" alt="" loading="lazy" />` : ""}
+        <div><h2>${escapeHtml(reference.authorName)}</h2><p>Submitted ${escapeHtml(reference.createdAt ?? "")}</p></div>
       </header>
-      <p class="[margin:0] [white-space:pre-line] [line-height:1.6]">${escapeHtml(reference.content)}</p>
-      <label class="[display:flex] [align-items:center] [gap:8px]"><input type="checkbox" data-reference-visible ${reference.visible ? "checked" : ""} /> Show on portfolio</label>
-      <label class="[display:flex] [align-items:center] [gap:8px]"><input type="checkbox" data-reference-homepage ${reference.showOnHomepage ? "checked" : ""} /> Feature on homepage</label>
-      <fieldset class="[display:grid] [gap:7px]"><legend>Categories</legend>${categoryChoices || `<span class="[color:var(--muted)] [font-size:10px]">Add categories to assign this reference.</span>`}</fieldset>
-      <div class="[display:flex] [gap:8px]">
+      <blockquote>${escapeHtml(reference.content)}</blockquote>
+      <div class="reference-editor-toggles">
+        <label><input type="checkbox" data-reference-visible ${reference.visible ? "checked" : ""} /> Show on portfolio</label>
+        <label><input type="checkbox" data-reference-homepage ${reference.showOnHomepage ? "checked" : ""} /> Feature on homepage</label>
+      </div>
+      <fieldset class="reference-editor-categories"><legend>Show under categories</legend>${categoryChoices || `<span class="reference-editor-no-categories">Add categories to assign this recommendation.</span>`}</fieldset>
+      <div class="reference-editor-actions">
         <button type="button" class="button primary" data-action="save-reference-settings" data-id="${escapeHtml(reference.id)}">Save display settings</button>
         <button type="button" class="button quiet" data-action="delete-reference" data-id="${escapeHtml(reference.id)}">Delete reference</button>
       </div>
